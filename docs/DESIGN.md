@@ -309,7 +309,7 @@ Every authenticated route first checks the session, then `is_banned` (`403 banne
 ### 5.3 External Services / LLM Contract
 What you send to third parties (prompts, schemas) and how you validate what comes back. No LLM is used by the app.
 - Google OAuth: server-side authorization code flow. The API exchanges the code and reads the Google account ID (`sub`), email, name and picture. The name is used only to suggest a username and is not stored. Production consent screen: check Google's requirements (a privacy policy link is believed to be required) before leaving testing mode
-- Places API (New), Autocomplete: browser, restricted to `(regions)` and postal codes for the city/ZIP search, and to places for the host form. Browser key is restricted to the app domain
+- Places API (New), Autocomplete: browser, restricted to `(regions)` and postal codes for the city/ZIP search, and to places for the host form. The browser key is restricted to `app.mingling.social` (and `localhost` for development)
 - Places API (New), Place Details: server only for the host form, with the field masks in 5.2 and 7.4. The server key is restricted to the Places API and responses are parsed with zod before use. The city/ZIP fallback is browser only: after a place is picked, the browser asks Google for just its `location` with the browser key (Essentials tier, counted in 7.4). No API endpoint is involved, so no extra authorization is needed
 - Google Maps JS API: renders the map in the browser
 - Resend: one email per report to `ADMIN_EMAIL`, including the report snapshot. The report is stored first and sending is best-effort (5 second timeout)
@@ -470,10 +470,10 @@ Every real decision, the options, a plain-language note on the tradeoff, and the
 - ✅ **A test-only login route (needs `NODE_ENV=test` and `ENABLE_TEST_LOGIN=true`, and the server refuses to boot if the flag is set in production), plus a fakeable Places interface.** Real Google sign-in cannot be automated, and the real callback is still covered by one test with a faked Google response
 - **Automate real Google login.** Google blocks bots and can lock test accounts
 
-### 6.23 Domain timing
-- ✅ **Develop everything on `localhost`; deploy the health route on Railway's default hostnames in Milestone 1; buy the custom domain before the first deployed sign-in test or launch.** Early deploy surprises are caught without needing a domain yet. The shared cookie across `app.` and `api.` stays untested until the domain exists (`up.railway.app` is on the public suffix list, so default hostnames cannot share a cookie)
-- **Buy the domain in Milestone 1.** Catches the cookie issue earlier, at a small early cost
-- **Domain only at the end.** Everything deployed for the first time at the end of v1
+### 6.23 Domain and hostnames
+- ✅ **Own `mingling.social` (Porkbun) and deploy to `app.mingling.social` and `api.mingling.social` from PR 2.** Real sign-in and the shared cookie get tested at PR 4, ten PRs sooner than the earlier plan. Costs a $6.69 first year and $34.50 a year to renew
+- **Railway default hostnames until PR 14, buy the domain later.** Free until then, but the cross-subdomain cookie and production OAuth redirect stay untested until the end (`up.railway.app` is on the public suffix list, so default hostnames cannot share a cookie)
+- **A cheaper domain ending.** Lower renewal cost, but changing the domain later means changing the cookie domain, the OAuth redirect and the DNS together
 
 ### 6.24 Launch area
 - ✅ **Measure only (a circle around 80231, radius 5 km).** You can test from anywhere, and the metric still counts only the launch area
@@ -565,7 +565,7 @@ Paid service prices, usage caps, and an estimate showing expected use fits the b
 - Traffic model (assumptions to revisit after launch): about 200 signed-in users in the first month, about 20 visits each, so about 4,000 map loads. About 50 hosted moments, so about 50 host-form Autocomplete sessions and about 50 server Place Details calls. About 150 city/ZIP fallback searches (one Autocomplete session and one location-only fetch each). Everything is far below the 10,000/month Essentials cap quoted above. Check Google's current pricing page for the map-load free allowance before launch, this doc does not quote it
 - A Google Cloud **billing budget with email alerts** (for example at 50% and 100% of a small monthly amount) in addition to the daily quotas, because quotas alone are not a spending strategy
 - Railway (api, Postgres, static web): estimate within the $0–10/month budget, check actual usage after the first deploy
-- Custom domain: roughly $10 to $15 per year
+- Custom domain `mingling.social` (Porkbun, checked 12-24-2026): $6.69 the first year, $34.50 a year to renew, about $2.88 a month. Free with the domain: WHOIS privacy, Cloudflare-powered DNS and up to 20 email forwards
 - Resend (about one email per report, so tens per month) and Sentry: free tiers, check limits before launch
 ## 8. Testing & Quality
 ### 8.1 Testing Strategy
@@ -603,21 +603,21 @@ How you'll know it's broken in production (errors, uptime, alerts).
 ## 9. Rollout
 ### 9.1 Milestones
 Small, shippable slices in order, each with its own definition of done.
-1. Skeleton: pnpm monorepo, CI, `docker-compose.yml` with PostGIS, migration runner, `GET /api/v1/health` returning the app version, a Vite + React + Tailwind + shadcn/ui page with an "API is healthy" badge and a version footer, both deployed to Railway default hostnames. A dev-only seed script inserting about 20 fake moments inside the launch area (never run against production). `.env.example`. Check Kysely against the PostGIS radius query. Release tooling (`CHANGELOG.md`, `README.md`, `pnpm release`) ships as its own small PR. Ends with release `v0.1.0`
+1. Skeleton: pnpm monorepo, CI, `docker-compose.yml` with PostGIS, migration runner, `GET /api/v1/health` returning the app version, a Vite + React + Tailwind + shadcn/ui page with an "API is healthy" badge and a version footer, deployed to Railway on `app.mingling.social` and `api.mingling.social`. A dev-only seed script inserting about 20 fake moments inside the launch area (never run against production). `.env.example`. Check Kysely against the PostGIS radius query. Release tooling (`CHANGELOG.md`, `README.md`, `pnpm release`) ships as its own small PR. Ends with release `v0.1.0`
 2. Auth: Google login, session, onboarding (birthdate, username, pronouns, terms checkbox, `terms_accepted_at`), `403 onboarding_required` gate, test-only login route. Ends with release `v0.2.0`
 3. Host a moment: form + POST, place picker, server-side place check, categories, 1/hour limit, and a minimal moment detail page so the host lands somewhere. Ends with release `v0.3.0`
 4. Nearby map: GET with radius, approximate pins, list, eligibility filtering, city/ZIP fallback. Manual smoke test on a real iPhone and Android phone. Ends with release `v0.4.0`
 5. Join/leave: attendance table, exact location after join, capacity lock, host removal. Ends with release `v0.5.0`
 6. My Moments (Hosting, Joined, Past) + edit/cancel/delete with lock rules + settings (username) + account deletion. Ends with release `v0.6.0`
 7. Safety: report user and report moment, `ban`, `unban`, `reset-birthdate`, `erase-user`, `cancel-moment` and `list-unsent-reports` admin scripts, general rate limits, backups check, Sentry with the `app_version` tag. Ends with release `v0.7.0`
-8. Polish + launch in one neighborhood: FAQ, Privacy and Terms pages (with host rules and safety guidance), custom domain, production OAuth client, Google daily quotas and a billing alert, one backup restore test, manual iPhone and Android smoke test. Ends with release `v0.8.0`, then `v1.0.0` on the launch day
+8. Polish + launch in one neighborhood: FAQ, Privacy and Terms pages (with host rules and safety guidance), production OAuth client verified for launch, Google daily quotas and a billing alert, one backup restore test, manual iPhone and Android smoke test. Ends with release `v0.8.0`, then `v1.0.0` on the launch day
 ### 9.2 Deployment Plan
 Where it runs, how it gets there, and how to roll back.
 - Railway project with three services: `api` (built from the repo `Dockerfile`), PostGIS Postgres, and static `web`
 - Local development on `localhost` (web 5173, API 3000) with a `docker-compose.yml` PostGIS service. `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` are for the database container only (local compose and the CI service container). The app needs only `DATABASE_URL`. On Railway `DATABASE_URL` references the Postgres service. Locally `COOKIE_DOMAIN` is unset, ports on `localhost` share a site, so the cookie works
 - API variables: `DATABASE_URL`, `SESSION_SECRET`, `PIN_SECRET`, `COOKIE_DOMAIN`, `WEB_ORIGIN`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_PLACES_SERVER_KEY` (restricted to the Places API), `RESEND_API_KEY`, `ADMIN_EMAIL`, `SENTRY_DSN_API`, `ENABLE_TEST_LOGIN` (never set in production). Railway supplies `PORT`
 - Web build variables (public, baked in by Vite): `VITE_API_BASE_URL`, `VITE_GOOGLE_MAPS_BROWSER_KEY` (restricted to the app domain), `VITE_SENTRY_DSN`. No secrets in `VITE_` variables
-- Domain: Milestone 1 deploys the health route and badge on Railway default hostnames (no cookies, no domain needed). The custom domain is bought later, at the latest before the first deployed sign-in test or launch. Default `*.up.railway.app` hostnames cannot share a cookie across subdomains (verified: the suffix is on the public suffix list)
+- Domain and hostnames: `mingling.social` is registered at Porkbun, with DNS managed there (Cloudflare-powered). The web app runs on `app.mingling.social` and the API on `api.mingling.social`, both added as custom domains on the Railway services through DNS records Railway shows (CNAME at the subdomains). Production values: `WEB_ORIGIN=https://app.mingling.social`, `COOKIE_DOMAIN=mingling.social`, `VITE_API_BASE_URL=https://api.mingling.social`, Google OAuth redirect `https://api.mingling.social/api/v1/auth/google/callback`. Resend needs its SPF and DKIM records added at the same DNS. Keep auto-renew on and the registrar lock enabled, the cookie and OAuth depend on this domain. Default `*.up.railway.app` hostnames cannot share a cookie across subdomains (verified: the suffix is on the public suffix list)
 - Migrations run as Railway's pre-deploy command, before the new version takes traffic. They are forward-only and additive (expand, then contract). Destructive migrations ship as their own release
 - Rollback: redeploy the previous Railway deployment. Safe because of the additive migration rule
 - Backups: Railway volume backups exist (manual, or daily/weekly/monthly schedules). Schedules are on by default only for Postgres templates in Pro or Enterprise workspaces, so check your plan before launch. If it is not enough, add a nightly `pg_dump` job (Milestone 7). Restore a backup once into a new service before launch to prove it works
@@ -651,7 +651,7 @@ Ideas for after v1, parked here so they don't creep in.
 - **Not in v1:** GitHub Releases, automated tagging, Conventional Commits tooling, an in-app changelog page
 ## 10. Open Questions & Decisions
 ### 10.1 Open Questions
-- Admin and contact email address: not chosen yet. Goes in the env file as `ADMIN_EMAIL` and is shown on the suspended page and in the FAQ
+- Contact address: a free Porkbun email forward such as `help@mingling.social` pointing to your own inbox is suggested, and not created yet. It is the value for `ADMIN_EMAIL` (env file) and is shown on the suspended page and in the FAQ. A forward only receives mail, replies go out from your own address
 - Visual design: colors, theme and mockups are not decided
 - Resolved: `id` columns are `uuid` (not guessable or countable, which fits hiding moments from ineligible users)
 - Resolved: the tombstone keeps a `report_summary` text for reports against a banned user (see 5.1)
@@ -668,7 +668,7 @@ Ideas for after v1, parked here so they don't creep in.
 - Google OAuth only: fewer fake accounts, no password storage
 - 18+ only: simpler safety and legal story. Self-attested birthdate, write-once, wrong year fixed by email and an admin script
 - Capacity comes from size: cozy max 5, group max 12, party max 1000 (a technical ceiling); the host counts as a seat; "Fully booked" banner at max. Ranges shown to users are descriptive and may overlap on purpose
-- Railway for hosting, with a `Dockerfile` kept for portability; all development on `localhost`, custom domain bought before the first deployed sign-in test or launch
+- Railway for hosting, with a `Dockerfile` kept for portability; all development on `localhost`, deployed from PR 2 on `app.mingling.social` and `api.mingling.social` (domain `mingling.social` at Porkbun, $34.50 a year to renew)
 - Server-side OAuth redirect flow and Postgres sessions (HttpOnly Lax cookie on the parent domain)
 - Approximate pin: server-side stable offset up to 300 m, computed at read time
 - Reports stored in a `Report` table with a snapshot and emailed to `ADMIN_EMAIL`; bans and resets are admin scripts
