@@ -1,11 +1,11 @@
 # MingLing
 
 MingLing lets people create and find casual, free, "pop up" social moments close to where they are:
-a coffee at the park, a pickup game, a body-doubling work session. It is built for quick, nearby
+a coffee at the park, a pickup game, a body doubling work session. It is built for quick, nearby
 meetups rather than organized events.
 
 **Status:** early development, nothing is deployed yet. The first public launch is planned for one
-neighborhood in Denver (ZIP 80231).
+neighborhood in Denver.
 
 ## Documentation
 
