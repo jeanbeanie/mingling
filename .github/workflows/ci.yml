@@ -41,6 +41,7 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test
+      - run: pnpm test:scripts
 
   docker:
     name: API image builds
