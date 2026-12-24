@@ -90,10 +90,11 @@ only in its `version` value.
 | `vX.Y.Z is in package.json but not tagged` | The previous release was merged and never tagged                           | Do the tagging steps for it first                    |
 | `vX.Y.Z is not greater than ...`         | The version would not move forward from the latest tag or the current version | Pick a higher version                               |
 | `No entries under [Unreleased]`          | There is nothing to release                                                  | Add changelog entries in the pull request            |
-| `Unknown changelog group` or `Entry outside a group` | The `[Unreleased]` section does not follow the format            | Fix `CHANGELOG.md`                                   |
+| `Unknown changelog group`, `Entry outside a group`, `Use "- " for entries` or `has text but no "- " entry` | The `[Unreleased]` section does not follow the format, so an entry would be dropped | Fix `CHANGELOG.md` (entries start with `- `) |
 
-`pnpm release:tag` refuses when you are not on `main`, when `CHANGELOG.md` has no section for the
-version in `package.json`, or when the tag already exists.
+`pnpm release:tag` refuses when you are not on `main`, when the working tree has uncommitted changes,
+when `CHANGELOG.md` has no section for the version in `package.json`, or when the tag already exists.
+The printed `git push` command single-quotes a branch name that contains shell characters.
 
 ## Tests
 

@@ -54,7 +54,17 @@ export function unreleasedGroups(changelogText) {
   }
   return groups
     .map((group) => ({ name: group.name, lines: trimBlankEdges(group.lines) }))
-    .filter((group) => group.lines.some((line) => line.startsWith('- ')));
+    .map((group) => {
+      // Only "- " entries are read, so anything else in a group would be dropped without a word.
+      const other = group.lines.find((line) => /^[*+] /.test(line));
+      if (other) throw new Error(`Use "- " for entries, found: ${other}`);
+      const hasEntry = group.lines.some((line) => line.startsWith('- '));
+      if (group.lines.length > 0 && !hasEntry) {
+        throw new Error(`Group "${group.name}" has text but no "- " entry: ${group.lines[0]}`);
+      }
+      return group;
+    })
+    .filter((group) => group.lines.length > 0);
 }
 
 export function countEntries(groups) {

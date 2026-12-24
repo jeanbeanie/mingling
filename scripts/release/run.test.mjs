@@ -87,6 +87,20 @@ describe('pnpm release', () => {
     expect(JSON.parse(launch.files['package.json']).version).toBe('1.0.0');
   });
 
+  it('single-quotes a branch name with shell characters in the printed push command', () => {
+    const unsafe = setup({ branch: 'feat/x;id' });
+    expect(main(['minor'], unsafe.deps)).toBe(0);
+    expect(unsafe.out.logs).toContain("  git push -u origin 'feat/x;id'");
+
+    const quote = setup({ branch: "feat/it's" });
+    expect(main(['minor'], quote.deps)).toBe(0);
+    expect(quote.out.logs).toContain("  git push -u origin 'feat/it'\\''s'");
+
+    const plain = setup({ branch: 'feat/release-1.2' });
+    expect(main(['minor'], plain.deps)).toBe(0);
+    expect(plain.out.logs).toContain('  git push -u origin feat/release-1.2');
+  });
+
   it('allows the first release from 0.0.0 with no tags yet', () => {
     const { files, deps } = setup({ version: '0.0.0', tags: [] });
 
@@ -179,6 +193,10 @@ describe('pnpm release:tag', () => {
       [
         { version: '0.1.0', changelog: RELEASED.replace('0.2.0', '0.1.0'), branch: 'main' },
         /already exists/,
+      ],
+      [
+        { version: '0.2.0', changelog: RELEASED, branch: 'main', dirty: true },
+        /Working tree is dirty/,
       ],
     ];
     for (const [options, message] of cases) {

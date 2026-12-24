@@ -107,11 +107,17 @@ function runRelease({ target, dryRun }, deps) {
   log('Run these yourself, the script does not run git:');
   log(`  git add ${PACKAGE_PATH} ${CHANGELOG_PATH}`);
   log(`  git commit -m "Release ${tagName(next)}"`);
-  log(`  git push -u origin ${branch}`);
+  log(`  git push -u origin ${shellQuote(branch)}`);
   log(
     'After the PR is merged and the deploy is healthy: git switch main, git pull, pnpm release:tag.',
   );
   return 0;
+}
+
+// Git allows branch names with shell metacharacters (`feat/x;id`). The commands this script prints
+// are meant to be pasted, so anything outside a safe set is single-quoted.
+function shellQuote(text) {
+  return /^[A-Za-z0-9._/@:+-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
 }
 
 function runTag(deps) {
@@ -123,6 +129,10 @@ function runTag(deps) {
       deps,
       'Tag from main, on the merge commit. Run git switch main and git pull first.',
     );
+  }
+  // `git tag` marks HEAD, so uncommitted edits to package.json would name the wrong release.
+  if (git(['status', '--porcelain']).trim() !== '') {
+    return fail(deps, 'Working tree is dirty. Commit or stash your changes first.');
   }
 
   const version = readPackageVersion(readFile(PACKAGE_PATH));

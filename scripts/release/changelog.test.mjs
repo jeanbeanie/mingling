@@ -52,6 +52,19 @@ describe('unreleasedGroups', () => {
       /outside a group/,
     );
   });
+
+  it('rejects entries that would be silently dropped, "*" and "+" bullets and text without "- "', () => {
+    const star = `${HEADER}## [Unreleased]\n\n### Added\n\n* New health route\n\n### Fixed\n\n- Real entry\n`;
+    expect(() => unreleasedGroups(star)).toThrow(
+      /Use "- " for entries, found: \* New health route/,
+    );
+
+    const plus = `${HEADER}## [Unreleased]\n\n### Added\n\n- ok\n+ another\n`;
+    expect(() => unreleasedGroups(plus)).toThrow(/Use "- " for entries/);
+
+    const text = `${HEADER}## [Unreleased]\n\n### Fixed\n\nSome sentence instead of an entry\n`;
+    expect(() => unreleasedGroups(text)).toThrow(/Group "Fixed" has text but no "- " entry/);
+  });
 });
 
 describe('applyRelease', () => {
