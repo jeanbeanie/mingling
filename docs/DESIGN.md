@@ -131,7 +131,7 @@ Fields without a specified type, nullability, or constraint are left open for im
 | `created_at` | — | |
 | `email` | — | `NOT NULL`. Used by admin scripts, never shown to other users |
 | `google_sub` | `text` | `NOT NULL`, `UNIQUE`. Google account ID, the login key. Never match users by email |
-| `username` | `citext` | `NULL` until onboarding is done, then unique (case-insensitive). 3 to 24 characters from `[A-Za-z0-9_.-]`. Editable via `PATCH /api/me` |
+| `username` | `citext` | `NULL` until onboarding is done, then unique (case-insensitive). 3 to 24 characters from `[A-Za-z0-9_.-]`. Editable via `PATCH /api/v1/me` |
 | `avatar_url` | — | Nullable; validate character length and require an HTTPS URL (format from OAuth provider) |
 | `is_banned` | `boolean` | `NOT NULL`, `DEFAULT false` |
 | `birthdate` | `date` | `NULL` until onboarding is done. Write-once from the user's side. Under 18 is derived from this column, there is no separate flag. A user is "onboarded" when `birthdate IS NOT NULL`. An admin script can reset it to `NULL` (wrong year typo), after which the user goes through onboarding again |
@@ -241,11 +241,11 @@ Fixed seed list owned by the repo (migration or seed file), no category UI and n
 **Unique constraint:** (`reporter_id`, `reported_user_id`, `moment_id`). A report is made one of two ways: from an attendee list (reporter and reported user are both participants), or from a moment's page (the reported user is the host, and the reporter can see the moment and is not the host). No self-reports.
 
 ### 5.2 API Contract
-All routes are JSON under `/api`. Times are ISO 8601 UTC strings. Request bodies are validated with the shared zod schemas.
+All routes are JSON under `/api/v1`. The `v1` is the API version, not the app version (see 9.5): it changes only when a breaking change to the contract is needed, so an older client keeps working while a newer one moves to `/api/v2`. Times are ISO 8601 UTC strings. Request bodies are validated with the shared zod schemas.
 
 **Errors** always look like `{ "error": { "code": "...", "message": "...", "details": ... } }` (`details` optional). Status codes: `400` validation, `401` no session, `403` blocked state or action, `404` not found or not visible, `409` conflict, `422` business rule, `429` rate limit (with `retry_after_seconds`).
 
-Every authenticated route first checks the session, then `is_banned` (`403 banned`, session cleared), then onboarding (`403 onboarding_required`). Only `GET /api/me`, `POST /api/me/onboarding` and logout are reachable before onboarding is done. A general rate limit of about 120 requests per minute per session applies to the whole API.
+Every authenticated route first checks the session, then `is_banned` (`403 banned`, session cleared), then onboarding (`403 onboarding_required`). Only `GET /api/v1/me`, `POST /api/v1/me/onboarding` and logout are reachable before onboarding is done. A general rate limit of about 120 requests per minute per session applies to the whole API.
 
 **Auth baselines.**
 - CORS allows only the exact `WEB_ORIGIN`, with credentials, never a wildcard.
@@ -257,28 +257,28 @@ Every authenticated route first checks the session, then `is_banned` (`403 banne
 
 | Endpoint | Request | Success | Errors |
 |---|---|---|---|
-| `GET /api/health` | none | `200 {status:"ok"}` | none |
-| `GET /api/auth/google` | none | `302` to Google | none |
-| `GET /api/auth/google/callback` | `code`, `state` | `302` to the app, session cookie set | `403 banned`, `403 underage`, `400` bad state |
-| `POST /api/auth/logout` | none | `204` | none |
-| `GET /api/me` | none | `200` profile plus `status` (`ok` or `onboarding_required`) | `401` |
-| `POST /api/me/onboarding` | `birthdate`, `username`, `pronouns[]`, `accept_terms: true` | `200` profile | `400` (including terms not ticked), `403 underage` (session deleted), `409 username_taken`, `409 already_onboarded` |
-| `PATCH /api/me` | `username`, `pronouns[]` | `200` profile | `400`, `409 username_taken` |
-| `DELETE /api/me` | `confirm: "delete"` | `204`, session cleared | `400` |
-| `GET /api/categories` | none | `200 [{id, slug, name, description, icon}]` | none |
-| `GET /api/moments` | `lat`, `lng`, `radius` (1 to 25 km) | `200 {moments[], truncated}`: `id`, `title`, `category`, `start_time`, `end_time`, `size`, `attendee_count`, `approx_location`, `distance_km` (computed from the approximate pin) | `400` (radius over 25 or bad coordinates) |
-| `GET /api/moments/:id` | none | `200`, in the response shape for the viewer (see "Response shapes") | `404` (missing, ineligible, banned host, or ended or cancelled and not a participant) |
-| `POST /api/moments` | `place_id`, `category_id`, `title`, `description`, `start_time`, `duration_minutes`, `size`, `byov`, `byof`, `byod`, `min_age`, `max_age`, `pronouns[]` | `201` detail | `400`, `422 place_not_allowed`, `422 start_outside_window`, `429` |
-| `PATCH /api/moments/:id` | any editable subset | `200` detail | `400`, `403` not host, `404`, `409 locked_after_join`, `409 size_below_attendees`, `409 flag_cannot_be_added`, `409 cancelled`, `422` |
-| `DELETE /api/moments/:id` | none | `204`. Cancels the moment if anyone else is a participant, otherwise deletes it | `403` not host, `404` |
-| `POST /api/moments/:id/join` | none | `200` detail (now with exact location) | `404`, `403 removed`, `409 already_joined`, `409 full`, `409 ended` |
-| `DELETE /api/moments/:id/join` | none | `204` | `404`, `409 host_cannot_leave`, `409 not_joined` |
-| `DELETE /api/moments/:id/attendees/:userId` | none | `204` | `403` not host, `404`, `409 cannot_remove_self` |
-| `GET /api/me/moments` | `tab`: `hosting`, `joined` or `past` | `200 {moments[]}` | `400` |
-| `POST /api/moments/:id/attendees/:userId/report` | `reason`, `details` | `201`, admin email sent best-effort | `400`, `403` reporter not in the moment, `404`, `409 already_reported`, `429` |
-| `POST /api/moments/:id/report` | `reason`, `details` | `201`, admin email sent best-effort | `400`, `404` (moment not visible to the reporter), `409 own_moment`, `409 already_reported`, `429` |
+| `GET /api/v1/health` | none | `200 {status:"ok", version}`, where `version` is the app version from the root `package.json` (for example `"0.1.0"`, no `v`) | none |
+| `GET /api/v1/auth/google` | none | `302` to Google | none |
+| `GET /api/v1/auth/google/callback` | `code`, `state` | `302` to the app, session cookie set | `403 banned`, `403 underage`, `400` bad state |
+| `POST /api/v1/auth/logout` | none | `204` | none |
+| `GET /api/v1/me` | none | `200` profile plus `status` (`ok` or `onboarding_required`) | `401` |
+| `POST /api/v1/me/onboarding` | `birthdate`, `username`, `pronouns[]`, `accept_terms: true` | `200` profile | `400` (including terms not ticked), `403 underage` (session deleted), `409 username_taken`, `409 already_onboarded` |
+| `PATCH /api/v1/me` | `username`, `pronouns[]` | `200` profile | `400`, `409 username_taken` |
+| `DELETE /api/v1/me` | `confirm: "delete"` | `204`, session cleared | `400` |
+| `GET /api/v1/categories` | none | `200 [{id, slug, name, description, icon}]` | none |
+| `GET /api/v1/moments` | `lat`, `lng`, `radius` (1 to 25 km) | `200 {moments[], truncated}`: `id`, `title`, `category`, `start_time`, `end_time`, `size`, `attendee_count`, `approx_location`, `distance_km` (computed from the approximate pin) | `400` (radius over 25 or bad coordinates) |
+| `GET /api/v1/moments/:id` | none | `200`, in the response shape for the viewer (see "Response shapes") | `404` (missing, ineligible, banned host, or ended or cancelled and not a participant) |
+| `POST /api/v1/moments` | `place_id`, `category_id`, `title`, `description`, `start_time`, `duration_minutes`, `size`, `byov`, `byof`, `byod`, `min_age`, `max_age`, `pronouns[]` | `201` detail | `400`, `422 place_not_allowed`, `422 start_outside_window`, `429` |
+| `PATCH /api/v1/moments/:id` | any editable subset | `200` detail | `400`, `403` not host, `404`, `409 locked_after_join`, `409 size_below_attendees`, `409 flag_cannot_be_added`, `409 cancelled`, `422` |
+| `DELETE /api/v1/moments/:id` | none | `204`. Cancels the moment if anyone else is a participant, otherwise deletes it | `403` not host, `404` |
+| `POST /api/v1/moments/:id/join` | none | `200` detail (now with exact location) | `404`, `403 removed`, `409 already_joined`, `409 full`, `409 ended` |
+| `DELETE /api/v1/moments/:id/join` | none | `204` | `404`, `409 host_cannot_leave`, `409 not_joined` |
+| `DELETE /api/v1/moments/:id/attendees/:userId` | none | `204` | `403` not host, `404`, `409 cannot_remove_self` |
+| `GET /api/v1/me/moments` | `tab`: `hosting`, `joined` or `past` | `200 {moments[]}` | `400` |
+| `POST /api/v1/moments/:id/attendees/:userId/report` | `reason`, `details` | `201`, admin email sent best-effort | `400`, `403` reporter not in the moment, `404`, `409 already_reported`, `429` |
+| `POST /api/v1/moments/:id/report` | `reason`, `details` | `201`, admin email sent best-effort | `400`, `404` (moment not visible to the reporter), `409 own_moment`, `409 already_reported`, `429` |
 
-**Nearby query (`GET /api/moments`).** Returns at most 100 moments, only not-ended and not-cancelled ones, only moments the user is eligible for (see 5.1), excluding moments hosted by banned users, ordered by `start_time` ascending. Distance is shown but is not the sort key. `truncated: true` is set when more than 100 match, and the UI suggests a smaller radius. There is no pagination in v1. The server never writes the user's `lat`/`lng` to the database, and application logs record only the route and status, never query strings.
+**Nearby query (`GET /api/v1/moments`).** Returns at most 100 moments, only not-ended and not-cancelled ones, only moments the user is eligible for (see 5.1), excluding moments hosted by banned users, ordered by `start_time` ascending. Distance is shown but is not the sort key. `truncated: true` is set when more than 100 match, and the UI suggests a smaller radius. There is no pagination in v1. The server never writes the user's `lat`/`lng` to the database, and application logs record only the route and status, never query strings.
 
 **Response shapes.** Responses are built from explicit shapes, never by returning a database row.
 - *Public shape* (any eligible user who is not a participant): `id`, `title`, `description`, `category`, `start_time`, `end_time`, `duration_minutes`, `size`, `is_full`, `byov`, `byof`, `byod`, `min_age`, `max_age`, `pronouns`, `attendee_count`, `approx_location`, and `viewer` (`is_host`, `is_participant`). It never includes `place_id`, `place_address`, `location`, `attendees` or the host's user id.
@@ -286,15 +286,15 @@ Every authenticated route first checks the session, then `is_banned` (`403 banne
 - *Cancelled shape* (participants only): `id`, `title`, `start_time`, `cancelled_at`, `viewer`. No location and no attendee list.
 - The nearby list uses a subset of the public shape. Hidden fields must also be absent from error bodies, logs and Sentry events.
 
-**Underage rejection (`POST /api/me/onboarding`).** One transaction: write `birthdate` only (no username, no terms timestamp), delete the user's sessions, and return `403 underage`. The row stays, so the next login is `403 underage` again, no tombstone is needed for that. An underage user cannot reach `DELETE /api/me`, so erasure is by email to the contact address, and the erase script then writes the tombstone. `409 already_onboarded` applies only when `birthdate` is set and the user is 18 or older.
+**Underage rejection (`POST /api/v1/me/onboarding`).** One transaction: write `birthdate` only (no username, no terms timestamp), delete the user's sessions, and return `403 underage`. The row stays, so the next login is `403 underage` again, no tombstone is needed for that. An underage user cannot reach `DELETE /api/v1/me`, so erasure is by email to the contact address, and the erase script then writes the tombstone. `409 already_onboarded` applies only when `birthdate` is set and the user is 18 or older.
 
-**Creation limit.** `POST /api/moments` validates and calls Place Details first, then in one transaction runs `UPDATE "user" SET last_moment_created_at = now() WHERE id = $1 AND (last_moment_created_at IS NULL OR last_moment_created_at < now() - interval '1 hour')`. If no row is updated the request gets `429` with `retry_after_seconds`. Two parallel creates cannot both pass. If the create fails later in the transaction, it rolls back and the hour is not used up.
+**Creation limit.** `POST /api/v1/moments` validates and calls Place Details first, then in one transaction runs `UPDATE "user" SET last_moment_created_at = now() WHERE id = $1 AND (last_moment_created_at IS NULL OR last_moment_created_at < now() - interval '1 hour')`. If no row is updated the request gets `429` with `retry_after_seconds`. Two parallel creates cannot both pass. If the create fails later in the transaction, it rolls back and the hour is not used up.
 
 **Place check (`POST` and `PATCH` that change the place).** The client sends only `place_id`. The server calls Place Details with a field mask of `id`, `location`, `types`, `formattedAddress` (Essentials tier) and parses the response with zod. It returns `422 place_not_allowed` unless `types` contains an allowlisted public type. Starting allowlist (all verified in Places API (New) Table A): `park`, `library`, `cafe`, `coffee_shop`, `restaurant`, `community_center`, `playground`, `tourist_attraction`. Gyms are left out as semi-private. Candidates to add later, also valid types: `city_park`, `plaza`, `picnic_ground`, `dog_park`, `botanical_garden`, `garden`, `skateboard_park`, `amphitheatre`. The list lives in one config file in `packages/shared`.
 
 **Join and leave.** Join runs in one transaction: `SELECT ... FOR UPDATE` on the moment row, check eligibility (only here, see 5.1), check ended and cancelled, count non-removed attendees against the size cap (cozy 5, group 12, party 1000), insert. Two simultaneous joins for the last seat cannot both succeed (`409 full`). Joining is allowed until the moment ends. Leave deletes the user's attendance row. A user who left can join again, a removed user cannot (`403 removed`).
 
-**Cancel or delete (`DELETE /api/moments/:id`).** If anyone else is a participant, the moment is cancelled: `cancelled_at` is set. It disappears from the map, the list and the Hosting tab. Participants see a "This moment was cancelled" page (title and time only) under Past. A cancelled moment cannot be edited (`409 cancelled`). If the host is the only participant, the row is hard-deleted. The creation hour is already used, so cancelling or deleting does not free it.
+**Cancel or delete (`DELETE /api/v1/moments/:id`).** If anyone else is a participant, the moment is cancelled: `cancelled_at` is set. It disappears from the map, the list and the Hosting tab. Participants see a "This moment was cancelled" page (title and time only) under Past. A cancelled moment cannot be edited (`409 cancelled`). If the host is the only participant, the row is hard-deleted. The creation hour is already used, so cancelling or deleting does not free it.
 
 **Edit rules (`PATCH`).**
 - Always editable until the moment ends or is cancelled: `description`. Hosts use it for logistics, such as where exactly to meet.
@@ -304,7 +304,7 @@ Every authenticated route first checks the session, then `is_banned` (`403 banne
 - To change a locked field the host cancels the moment and creates a new one. The 1/hour limit still applies.
 - Edits run the same validation as create (place check, start window).
 
-**Account deletion (`DELETE /api/me`).** Hard delete: sessions, attendance rows, hosted moments (including upcoming ones other people joined), and reports the user filed. People who joined those moments see "not found", with no notification. That is an accepted limitation, because erasing an account erases what it created, and the confirmation dialog warns the user. If the account is banned or was rejected as underage, a `Tombstone` row (`google_sub`, reason, timestamp, and for banned users `report_summary`) is kept so a later login with the same Google account gets `403`. Banned and underage users cannot reach this route, so for them erasure is by email and the erase script. The web app shows a "type delete to confirm" dialog.
+**Account deletion (`DELETE /api/v1/me`).** Hard delete: sessions, attendance rows, hosted moments (including upcoming ones other people joined), and reports the user filed. People who joined those moments see "not found", with no notification. That is an accepted limitation, because erasing an account erases what it created, and the confirmation dialog warns the user. If the account is banned or was rejected as underage, a `Tombstone` row (`google_sub`, reason, timestamp, and for banned users `report_summary`) is kept so a later login with the same Google account gets `403`. Banned and underage users cannot reach this route, so for them erasure is by email and the erase script. The web app shows a "type delete to confirm" dialog.
 
 ### 5.3 External Services / LLM Contract
 What you send to third parties (prompts, schemas) and how you validate what comes back. No LLM is used by the app.
@@ -327,7 +327,7 @@ Pages, key components, state management, and where data is fetched.
 | `/settings` | Username, delete account |
 | `/login`, `/onboarding`, `/suspended`, `/faq`, `/privacy`, `/terms` | Public and gate screens |
 
-- Every route except `/login`, `/faq`, `/privacy`, `/terms` and `/suspended` needs a session. `GET /api/me` drives redirects: `onboarding_required` goes to `/onboarding`, `banned` goes to `/suspended`, no session goes to `/login`
+- Every route except `/login`, `/faq`, `/privacy`, `/terms` and `/suspended` needs a session. `GET /api/v1/me` drives redirects: `onboarding_required` goes to `/onboarding`, `banned` goes to `/suspended`, no session goes to `/login`
 - React Router for routing
 - TanStack Query for all server state: client side caching, loading states, invalidation. Query keys: `['me']`, `['moments', {lat, lng, radius}]`, `['moment', id]`, `['my-moments', tab]`, `['categories']`. Mutations invalidate the relevant keys
 - Leave is optimistic. Join is not (it can fail with `409 full` or `404`), it shows a spinner until the server answers
@@ -335,6 +335,7 @@ Pages, key components, state management, and where data is fetched.
 - React Hook Form with zod resolvers, using the schemas from `packages/shared`
 - The list under the map is the accessible equivalent of the pins. If the Maps API fails or hits quota, the list is shown alone
 - Times are stored in UTC and shown in the browser's timezone with the timezone abbreviation next to them
+- The footer shows the app version (`v0.1.0` format), read from the root `package.json` at build time
 ### 5.5 Backend
 Services, business logic, and where each step of a request happens.
 - Express API in feature folders: `auth`, `me`, `moments`, `attendance`, `reports`, `categories`. Each has routes (parse and validate with shared zod, return the response), a service (business rules: eligibility, locks, capacity, place check) and queries (SQL via Kysely). Routes never touch SQL, services never touch `req` or `res`
@@ -500,6 +501,27 @@ Every real decision, the options, a plain-language note on the tradeoff, and the
 - ✅ **Keep it as a label. Hosts are responsible, can set `min_age` (for example 21), and the Terms say so.** Keeps the playful feature the app was designed with
 - **Cut it for v1.** Removes any alcohol or cannabis question, but drops a feature you wanted. Revisit with the legal review of the Terms
 
+### 6.30 Version numbers
+- ✅ **One minor per milestone (`v0.1.0` to `v0.8.0`), `v1.0.0` at the public launch, patches for fixes in between.** Versions line up with the plan, so `v0.4.0` means "the map works"
+- **On-demand releases, bump derived from the changelog entries.** Flexible, but a version number says nothing about progress
+
+### 6.31 Release tooling
+- ✅ **Adapt the release scripts from the earlier project `better-yt-tv`.** Already proven, prints the git commands instead of running them, and fits the imperative commit style
+- **release-please.** Automates release PRs and tags, but needs Conventional Commit messages
+- **Manual tags only.** Nothing to build, but versions and the changelog drift apart
+
+### 6.32 API path version
+- ✅ **`/api/v1` from the first route.** A future native app cannot be force-updated, so a breaking change ships as `/api/v2` while old clients keep working. Costs one path prefix now
+- **Unversioned `/api`.** Simpler, but adding a prefix later changes every route and every client at once
+
+### 6.33 Changelog
+- ✅ **A root `CHANGELOG.md` in Keep a Changelog format, linked from the README.** The common convention, readable on GitHub, no app code
+- **Also an in-app changelog page.** Visible to users, but adds a route, a page and tests that v1 does not need
+
+### 6.34 When a release happens
+- ✅ **The release commit is the last commit of the milestone's final PR.** No extra PRs. The tag goes on the merge commit once the deploy is healthy
+- **A separate release PR per milestone.** One-purpose diffs, but 8 more small PRs
+
 ## 7. Risks & Security
 ### 7.1 Risks and Mitigations
 What could derail the project, and your plan for each.
@@ -528,7 +550,7 @@ Where secrets live, and what user data is stored, for how long, and why.
 - Secrets live only in Railway variables (production) and a gitignored `.env` (local). A committed `.env.example` lists names only. See 9.2 for the list
 - Stored per user: email (admin scripts), Google account ID (login key), username, avatar URL, birthdate (18+ check and age filters), pronouns (optional, filters), `terms_accepted_at`, sessions, attendance and moment history
 - Moments, attendance and history are kept indefinitely so users have a "Past" tab. Ended moments are visible only to the host and attendees
-- A user can delete their account (`DELETE /api/me`). That removes the user, sessions, attendance, hosted moments and reports they filed. Banned or underage accounts keep a tombstone with only the Google account ID, reason and time
+- A user can delete their account (`DELETE /api/v1/me`). That removes the user, sessions, attendance, hosted moments and reports they filed. Banned or underage accounts keep a tombstone with only the Google account ID, reason and time
 - The user's search center is not written to the database. It lives in the browser's `localStorage`, and the coordinates travel in `GET` query strings, so application logs record only the route and status and Sentry must not record query strings
 - Sentry reports are scrubbed of email, birthdate, location and query strings
 - Emails and birthdates are never shown to other users
@@ -567,6 +589,8 @@ What gets unit, integration and end to end tests, and with which tools.
   - two parallel creates by one user: one `201`, one `429`
   - a host deleting a moment others joined sets `cancelled_at`: participants see the cancelled page, everyone else gets `404`
   - a user can report a moment they can see without joining it
+  - `GET /api/v1/health` returns the version from the root `package.json`
+  - the release script refuses on `main`, a dirty tree, a detached HEAD, a version that is not greater than the latest tag, and an empty `[Unreleased]`. It never runs `git add`, `commit`, `push` or `tag`, `--dry-run` writes nothing, and a release moves the `[Unreleased]` bullets under the new version heading
 ### 8.2 Engineering Standards
 Lint/format, CI checks, accessibility target, supported screen sizes.
 	- One GitHub Actions workflow on every PR to `main`: pnpm with a frozen lockfile, lint, typecheck, build, unit and integration tests against a `postgis/postgis` service container using the real migrations, then Playwright as a second job. All are required status checks, nothing merges red
@@ -575,18 +599,18 @@ Lint/format, CI checks, accessibility target, supported screen sizes.
 ### 8.3 Monitoring / Logging
 How you'll know it's broken in production (errors, uptime, alerts).
 - Sentry error reporting (api and web), scrubbed of email, birthdate, location and query strings
-- UptimeRobot for monitoring uptime with email alerts on `GET /api/health`
+- UptimeRobot for monitoring uptime with email alerts on `GET /api/v1/health`
 ## 9. Rollout
 ### 9.1 Milestones
 Small, shippable slices in order, each with its own definition of done.
-1. Skeleton: pnpm monorepo, CI, `docker-compose.yml` with PostGIS, migration runner, health route, a Vite + React + Tailwind + shadcn/ui page with an "API is healthy" badge, both deployed to Railway default hostnames. A dev-only seed script inserting about 20 fake moments inside the launch area (never run against production). `.env.example`. Check Kysely against the PostGIS radius query
-2. Auth: Google login, session, onboarding (birthdate, username, pronouns, terms checkbox, `terms_accepted_at`), `403 onboarding_required` gate, test-only login route
-3. Host a moment: form + POST, place picker, server-side place check, categories, 1/hour limit, and a minimal moment detail page so the host lands somewhere
-4. Nearby map: GET with radius, approximate pins, list, eligibility filtering, city/ZIP fallback. Manual smoke test on a real iPhone and Android phone
-5. Join/leave: attendance table, exact location after join, capacity lock, host removal
-6. My Moments (Hosting, Joined, Past) + edit/cancel/delete with lock rules + settings (username) + account deletion
-7. Safety: report user and report moment, `ban`, `unban`, `reset-birthdate`, `erase-user`, `cancel-moment` and `list-unsent-reports` admin scripts, general rate limits, backups check
-8. Polish + launch in one neighborhood: FAQ, Privacy and Terms pages (with host rules and safety guidance), custom domain, production OAuth client, Google daily quotas and a billing alert, one backup restore test, manual iPhone and Android smoke test
+1. Skeleton: pnpm monorepo, CI, `docker-compose.yml` with PostGIS, migration runner, `GET /api/v1/health` returning the app version, a Vite + React + Tailwind + shadcn/ui page with an "API is healthy" badge and a version footer, both deployed to Railway default hostnames. A dev-only seed script inserting about 20 fake moments inside the launch area (never run against production). `.env.example`. Check Kysely against the PostGIS radius query. Release tooling (`CHANGELOG.md`, `README.md`, `pnpm release`) ships as its own small PR. Ends with release `v0.1.0`
+2. Auth: Google login, session, onboarding (birthdate, username, pronouns, terms checkbox, `terms_accepted_at`), `403 onboarding_required` gate, test-only login route. Ends with release `v0.2.0`
+3. Host a moment: form + POST, place picker, server-side place check, categories, 1/hour limit, and a minimal moment detail page so the host lands somewhere. Ends with release `v0.3.0`
+4. Nearby map: GET with radius, approximate pins, list, eligibility filtering, city/ZIP fallback. Manual smoke test on a real iPhone and Android phone. Ends with release `v0.4.0`
+5. Join/leave: attendance table, exact location after join, capacity lock, host removal. Ends with release `v0.5.0`
+6. My Moments (Hosting, Joined, Past) + edit/cancel/delete with lock rules + settings (username) + account deletion. Ends with release `v0.6.0`
+7. Safety: report user and report moment, `ban`, `unban`, `reset-birthdate`, `erase-user`, `cancel-moment` and `list-unsent-reports` admin scripts, general rate limits, backups check, Sentry with the `app_version` tag. Ends with release `v0.7.0`
+8. Polish + launch in one neighborhood: FAQ, Privacy and Terms pages (with host rules and safety guidance), custom domain, production OAuth client, Google daily quotas and a billing alert, one backup restore test, manual iPhone and Android smoke test. Ends with release `v0.8.0`, then `v1.0.0` on the launch day
 ### 9.2 Deployment Plan
 Where it runs, how it gets there, and how to roll back.
 - Railway project with three services: `api` (built from the repo `Dockerfile`), PostGIS Postgres, and static `web`
@@ -604,6 +628,7 @@ A concrete, checkable definition of v1 being finished.
 - an admin can ban and unban a user, reset a birthdate, erase an account and cancel a moment by script
 - the launch area has a deployed app on the custom domain, with Privacy, Terms and FAQ pages
 - every required test in 8.1 passes in CI
+- `v1.0.0` is tagged on the launch day, and that date is written down for the success metric (2.3)
 ### 9.4 Future Work
 Ideas for after v1, parked here so they don't creep in.
 - friend list - suggest users to invite from friend list when moment is created
@@ -615,6 +640,15 @@ Ideas for after v1, parked here so they don't creep in.
 - more launch areas
 - terms versioning and re-acceptance
 - venue timezone (v1 shows times in the viewer's browser timezone with the abbreviation)
+### 9.5 Versioning and Releases
+- **Scheme:** SemVer, pre-1.0 until launch. The root `package.json` `version` is the only source of truth (no `v`). The workspaces (`apps/web`, `apps/api`, `packages/shared`) are private and have no `version`
+- **Numbers:** milestone N complete is `v0.N.0` for N = 1 to 8, patches (`v0.N.1`) for fixes between milestones, `v1.0.0` is the public launch and a release-only change
+- **Tags:** annotated `vX.Y.Z` on the merge commit of the PR that ends the milestone, pushed after the deploy is healthy (`GET /api/v1/health` shows the new version). Tags only, no GitHub Releases, no retroactive tags
+- **Changelog:** root `CHANGELOG.md` in [Keep a Changelog](https://keepachangelog.com) format, linked from the README. `## [Unreleased]` on top, then `## [0.2.0] - YYYY-MM-DD` sections newest first, with bullets grouped under `Added`, `Changed`, `Fixed`, `Removed` and `Security`. Each PR with a user-visible change adds bullets under `[Unreleased]`. A release moves them under the new version heading. Tooling and docs-only changes get no entry
+- **Release tooling:** `scripts/release.mjs` and `scripts/release/`, adapted from `better-yt-tv`. `pnpm release minor|patch|<x.y.z>` edits `package.json` and `CHANGELOG.md`, `pnpm release --dry-run` runs the same checks and writes nothing, `pnpm release:tag` prints the tag command. The script prints the git commands and never runs `git add`, `commit`, `push` or `tag` itself. It refuses on `main`, a dirty tree, a detached HEAD, a version not greater than the latest tag, and an empty `[Unreleased]`. The release commit subject is `Release vX.Y.Z` and it is the last commit of the milestone's final PR
+- **Where the version shows:** `GET /api/v1/health` (`version`), the web footer (`vX.Y.Z`), and a Sentry tag `app_version` (added when Sentry is set up in Milestone 7). Sentry releases stay named by commit SHA
+- **Separate version spaces:** the API path version (`/api/v1`) changes only on a breaking contract change, and the numbered database migrations are independent of the app version
+- **Not in v1:** GitHub Releases, automated tagging, Conventional Commits tooling, an in-app changelog page
 ## 10. Open Questions & Decisions
 ### 10.1 Open Questions
 - Admin and contact email address: not chosen yet. Goes in the env file as `ADMIN_EMAIL` and is shown on the suspended page and in the FAQ
@@ -666,3 +700,8 @@ Ideas for after v1, parked here so they don't creep in.
 - `byov` stays as a label, hosts are responsible, and the Terms say so
 - Auth baselines: credentialed CORS to one origin, Origin check on mutations, single-use OAuth state, session rotation at login, 30 day idle and 90 day absolute expiry, 5 second external timeouts
 - Manual iPhone and Android smoke tests, a billing alert and one backup restore test before launch
+- Versioning: SemVer, one minor per milestone (`v0.1.0` to `v0.8.0`), `v1.0.0` at the public launch, root `package.json` as the only source of truth, annotated tags on the merge commit
+- Root `CHANGELOG.md` in Keep a Changelog format, linked from the README, no in-app changelog page
+- Release scripts adapted from `better-yt-tv`: they print the git commands and never run them. The release commit is the last commit of the milestone's final PR
+- API paths are versioned from the start (`/api/v1`)
+- The running version is visible in the health response, the footer and a Sentry `app_version` tag
