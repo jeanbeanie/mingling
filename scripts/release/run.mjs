@@ -89,6 +89,10 @@ function runRelease({ target, dryRun }, deps) {
     return fail(deps, 'No entries under [Unreleased] in CHANGELOG.md. Nothing to release.');
   }
 
+  // Build both files before the dry run branch, so a preview fails exactly where a real run would.
+  const nextPackage = setPackageVersion(packageText, next);
+  const nextChangelog = applyRelease(changelogText, next, today());
+
   log(`Release ${tagName(next)}: version ${current} -> ${next}`);
   log(`Entries under [Unreleased]: ${count}`);
   for (const group of groups) {
@@ -101,8 +105,8 @@ function runRelease({ target, dryRun }, deps) {
     return 0;
   }
 
-  writeFile(PACKAGE_PATH, setPackageVersion(packageText, next));
-  writeFile(CHANGELOG_PATH, applyRelease(changelogText, next, today()));
+  writeFile(PACKAGE_PATH, nextPackage);
+  writeFile(CHANGELOG_PATH, nextChangelog);
   log(`Updated ${PACKAGE_PATH} and ${CHANGELOG_PATH}`);
   log('Run these yourself, the script does not run git:');
   log(`  git add ${PACKAGE_PATH} ${CHANGELOG_PATH}`);

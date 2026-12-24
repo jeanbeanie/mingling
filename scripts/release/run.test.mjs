@@ -36,8 +36,9 @@ function setup({
   branch = 'feat/release',
   dirty = false,
   tags = ['v0.1.0'],
+  packageText = null,
 } = {}) {
-  const files = { 'package.json': PACKAGE(version), 'CHANGELOG.md': changelog };
+  const files = { 'package.json': packageText ?? PACKAGE(version), 'CHANGELOG.md': changelog };
   const out = { writes: [], logs: [], errors: [], gitCalls: [] };
   const deps = {
     readFile: (path) => files[path],
@@ -106,6 +107,19 @@ describe('pnpm release', () => {
 
     expect(main(['minor'], deps)).toBe(0);
     expect(JSON.parse(files['package.json']).version).toBe('0.1.0');
+  });
+
+  it('--dry-run fails where the real run would, instead of reporting a false success', () => {
+    const nested = '{\n  "config": {\n    "version": "9.9.9"\n  },\n  "version": "0.1.0"\n}\n';
+    for (const argv of [['--dry-run', 'minor'], ['minor']]) {
+      const { files, out, deps } = setup({ packageText: nested });
+      const before = { ...files };
+
+      expect(() => main(argv, deps), argv.join(' ')).toThrow(/Could not set the version/);
+
+      expect(out.writes).toEqual([]);
+      expect(files).toEqual(before);
+    }
   });
 
   it('--dry-run prints the plan and writes nothing', () => {
