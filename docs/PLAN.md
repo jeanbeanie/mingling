@@ -18,7 +18,7 @@ The repo holds only `docs/DESIGN.md` and this plan. There is no code, no CI, no 
 
 Recommendation: **A**. It matches the milestones in design section 9.1 and keeps the first visible frontend at PR 2.
 
-One challenge to the design as written: the doc says the web app is a static site and the API is separate, so the cookie only works across subdomains on a custom domain. PRs 1 to 13 never need that (localhost is enough). The first deployed sign-in test does, so buy the domain before PR 14, or earlier if you want to test sign-in on Railway.
+The domain `mingling.social` is already owned (Porkbun). PR 2 deploys to `app.mingling.social` and `api.mingling.social`, so the shared session cookie and real Google sign-in are tested for real in PR 4 instead of at the end. Everything else is developed on localhost.
 
 ## Working agreements
 
@@ -63,12 +63,13 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 - **Problem:** nothing is visible, and the Railway setup is unproven
 - **Done when:**
   - Vite + React + TypeScript + Tailwind + shadcn/ui page deployed, showing the title and an "API is healthy" badge that calls `GET /api/v1/health` using `VITE_API_BASE_URL`
-  - Railway project with `api` (Dockerfile), PostGIS Postgres and `web` on default hostnames, migrations run through the pre-deploy command, CORS set for `WEB_ORIGIN`
+  - Railway project with `api` (Dockerfile), PostGIS Postgres and `web`, with `app.mingling.social` and `api.mingling.social` as custom domains, migrations run through the pre-deploy command, CORS set for `WEB_ORIGIN=https://app.mingling.social`
   - dev-only seed script puts about 20 fake moments inside `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM`, refuses to run when `NODE_ENV=production`
   - `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM` in `packages/shared`
   - footer shows the app version (`vX.Y.Z`) by importing the root `package.json` `version`. Check that the built bundle holds only the version string, fall back to a Vite `define` if it does not
-- **Out of scope:** auth, cookies, custom domain
+- **Out of scope:** auth, cookies
 - **Checks:** confirm Railway pre-deploy command works for migrations, and which backup options your Railway plan gives
+- **Owner action:** in Porkbun DNS, add the records Railway shows for `app.` and `api.`. Keep auto-renew and the registrar lock on for `mingling.social`
 - **Release:** the PR adds `Added` bullets under `[Unreleased]` (health route with version, web page, version footer) so the release is not empty. The last commit is `Release v0.1.0` (run `pnpm release minor`, the first release bumps `0.0.0` to `0.1.0`), tagged after the deploy is healthy and `GET /api/v1/health` shows `0.1.0`
 
 ### PR 3: Auth backend
@@ -89,6 +90,8 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 - **Done when:** React Router, `/login`, `/onboarding` (separate day/month/year selects, confirmation step, username prefill, pronouns, terms checkbox), `/suspended`, redirect logic driven by `GET /api/v1/me`, TanStack Query set up, signed-in shell with logout
 - **Out of scope:** FAQ, Privacy and Terms page text (PR 14, placeholders only so links do not 404)
 - **Tests:** Playwright sign in through the test login route and finish onboarding
+- **Checks:** on the deployed app, real Google sign-in works through a production-redirect OAuth client (`https://api.mingling.social/api/v1/auth/google/callback`) and the session cookie set by `api.` is sent by `app.`. This is the first test of the shared cookie
+- **Owner action:** create the Google OAuth client for the deployed redirect and add yourself as a test user
 - **Release:** last commit is `Release v0.2.0`
 
 ### PR 5: Moments backend (create, categories, place check)
@@ -149,8 +152,8 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 
 ### PR 14: Polish and launch
 - **Problem:** not launchable yet
-- **Done when:** FAQ with the 18+ typo answer, host rules and safety guidance, `/privacy` and `/terms` drafted from the design doc (including that `byov` is a label and hosts are responsible), custom domain and shared cookie verified, production OAuth client, Google daily quotas and a billing alert set, one backup restore into a new Railway service, Sentry and UptimeRobot configured, metric SQL query and the launch date saved in `docs/`, WCAG 2.2 AA pass, manual iPhone (Safari) and Android (Chrome) smoke test, launch checklist
-- **Owner action:** provide the contact email, buy the domain, decide on a legal review of the policy text, and decide who hosts the first moments and where the launch is promoted
+- **Done when:** FAQ with the 18+ typo answer, host rules and safety guidance, `/privacy` and `/terms` drafted from the design doc (including that `byov` is a label and hosts are responsible), the OAuth consent screen ready for production, Google daily quotas and a billing alert set, one backup restore into a new Railway service, Sentry and UptimeRobot configured, metric SQL query and the launch date saved in `docs/`, WCAG 2.2 AA pass, manual iPhone (Safari) and Android (Chrome) smoke test, launch checklist
+- **Owner action:** provide the contact email (a free Porkbun forward such as `help@mingling.social` is suggested), decide on a legal review of the policy text, and decide who hosts the first moments and where the launch is promoted
 - **Release:** last commit is `Release v0.8.0`
 
 ### PR 15: v1.0.0 launch release
@@ -185,7 +188,7 @@ CI runs everything on each PR. Locally, run only the tests for the files you cha
 ## Risks and watch-items
 
 - Kysely with PostGIS is unproven, PR 1 proves it before anything depends on it
-- Cross-subdomain cookie and real Google sign-in only get tested once the custom domain exists. As planned that is PR 14, which is late. Buying the domain around PR 4 would test them 10 PRs earlier (undecided, see open questions)
+- The shared cookie and the production OAuth redirect depend on `mingling.social`. Keep auto-renew and the registrar lock on, the renewal is $34.50 a year
 - Places type names were verified, but the real response for a given place still depends on Google's data, so test a few real places by hand in PR 6
 - Google production OAuth may need a privacy policy link, check early (PR 14 or earlier)
 - Railway pre-deploy and backups depend on your plan, check in PR 2
@@ -194,4 +197,4 @@ CI runs everything on each PR. Locally, run only the tests for the files you cha
 
 ## Open questions
 
-- Domain timing: buy the custom domain around PR 4 (about $12 a year) to test real sign-in and the shared cookie early, or keep it for PR 14. Undecided
+- Domain timing: resolved. `mingling.social` is owned and used from PR 2
