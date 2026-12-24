@@ -111,7 +111,7 @@ function runRelease({ target, dryRun }, deps) {
   log('Run these yourself, the script does not run git:');
   log(`  git add ${PACKAGE_PATH} ${CHANGELOG_PATH}`);
   log(`  git commit -m "Release ${tagName(next)}"`);
-  log(`  git push -u origin ${shellQuote(branch)}`);
+  log(`  git push -u origin ${pushTarget(branch)}`);
   log(
     'After the PR is merged and the deploy is healthy: git switch main, git pull, pnpm release:tag.',
   );
@@ -122,6 +122,12 @@ function runRelease({ target, dryRun }, deps) {
 // are meant to be pasted, so anything outside a safe set is single-quoted.
 function shellQuote(text) {
   return /^[A-Za-z0-9._/@:+-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
+}
+
+// A leading `+` makes git read the argument as a force push of that name. `HEAD:refs/heads/<name>`
+// names the destination explicitly, and the `+` is then just part of the branch name.
+function pushTarget(branch) {
+  return branch.startsWith('+') ? shellQuote(`HEAD:refs/heads/${branch}`) : shellQuote(branch);
 }
 
 function runTag(deps) {

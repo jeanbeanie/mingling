@@ -88,6 +88,15 @@ describe('pnpm release', () => {
     expect(JSON.parse(launch.files['package.json']).version).toBe('1.0.0');
   });
 
+  it('prints a qualified refspec for a branch starting with +, which git reads as a force push', () => {
+    const { out, deps } = setup({ branch: '+main' });
+
+    expect(main(['minor'], deps)).toBe(0);
+
+    expect(out.logs).toContain('  git push -u origin HEAD:refs/heads/+main');
+    expect(out.logs.join('\n')).not.toMatch(/origin \+main/);
+  });
+
   it('single-quotes a branch name with shell characters in the printed push command', () => {
     const unsafe = setup({ branch: 'feat/x;id' });
     expect(main(['minor'], unsafe.deps)).toBe(0);
