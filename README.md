@@ -30,9 +30,9 @@ Requires Node 22 (see `.nvmrc`), pnpm (`corepack enable` picks the pinned versio
 
 ```sh
 pnpm install
-cp .env.example .env        # then fill in the values, see the comments in the file
-docker compose up -d db     # PostGIS database
-pnpm migrate                # apply the SQL migrations
+cp .env.example .env             # then fill in the values, see the comments in the file
+docker compose up -d --wait db   # PostGIS database, waits until it accepts connections
+pnpm migrate                     # apply the SQL migrations
 pnpm --filter @mingling/api dev
 ```
 
