@@ -1,0 +1,28 @@
+# Web image, built from the repo root; Railway builds this for the `web` service
+# (set RAILWAY_DOCKERFILE_PATH=Dockerfile.web on that service)
+FROM node:22-slim AS build
+RUN corepack enable
+WORKDIR /app
+
+# Vite bakes this into the bundle, it is public, so fail fast when it is missing or blank
+ARG VITE_API_BASE_URL
+RUN test -n "$VITE_API_BASE_URL" || { echo "VITE_API_BASE_URL build argument is required" >&2; exit 1; }
+
+# Manifests first so the install layer is cached until a dependency changes; all four
+# importers are needed so --frozen-lockfile matches the whole workspace
+# The root package.json must sit at /app/package.json because apps/web/src/version.ts imports it
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/
+COPY apps/web/package.json apps/web/
+COPY packages/shared/package.json packages/shared/
+RUN pnpm install --frozen-lockfile --filter @mingling/web...
+
+COPY tsconfig.base.json ./
+COPY packages/shared packages/shared
+COPY apps/web apps/web
+RUN pnpm --filter @mingling/web build
+
+FROM caddy:2-alpine
+COPY apps/web/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /app/apps/web/dist /srv
+EXPOSE 8080
