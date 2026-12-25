@@ -6,3 +6,9 @@ All notable changes to MingLing are recorded here. The format follows
 [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [Unreleased]
+
+### Added
+
+- Health route that reports the app version
+- Web page with an API health badge
+- Version footer on the web page
