@@ -367,7 +367,7 @@ Everything that can go wrong at runtime, and what the user sees for each.
 - Server/db down → friendly error + retry button
 ### 5.8 Launch Area
 - ZIP 80231 (Denver, CO). Centroid 39.67932, -104.88433 (GeoNames), radius 5 km
-- `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM` live in `packages/shared`. The dev seed script and the success-metric query use them
+- `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM` live in `packages/shared`, added with the nearby search (PR 7). The dev seed script and the success-metric query use them
 - Measure only: the app accepts moments anywhere. People outside the area see the empty state
 ## 6. Alternatives Considered & Tradeoffs
 Every real decision, the options, a plain-language note on the tradeoff, and the chosen one marked ✅. Short outcomes are in 10.2.
@@ -603,10 +603,10 @@ How you'll know it's broken in production (errors, uptime, alerts).
 ## 9. Rollout
 ### 9.1 Milestones
 Small, shippable slices in order, each with its own definition of done.
-1. Skeleton: pnpm monorepo, CI, `docker-compose.yml` with PostGIS, migration runner, `GET /api/v1/health` returning the app version, a Vite + React + Tailwind + shadcn/ui page with an "API is healthy" badge and a version footer, deployed to Railway on `app.mingling.social` and `api.mingling.social`. A dev-only seed script inserting about 20 fake moments inside the launch area (never run against production). `.env.example`. Check Kysely against the PostGIS radius query. Release tooling (`CHANGELOG.md`, `README.md`, `pnpm release`) ships as its own small PR. Ends with release `v0.1.0`
+1. Skeleton: pnpm monorepo, CI, `docker-compose.yml` with PostGIS, migration runner, `GET /api/v1/health` returning the app version, a Vite + React + Tailwind + shadcn/ui page with an "API is healthy" badge and a version footer, deployed to Railway on `app.mingling.social` and `api.mingling.social`. `.env.example`. Check Kysely against the PostGIS radius query. Release tooling (`CHANGELOG.md`, `README.md`, `pnpm release`) ships as its own small PR. Ends with release `v0.1.0`
 2. Auth: Google login, session, onboarding (birthdate, username, pronouns, terms checkbox, `terms_accepted_at`), `403 onboarding_required` gate, test-only login route. Ends with release `v0.2.0`
 3. Host a moment: form + POST, place picker, server-side place check, categories, 1/hour limit, and a minimal moment detail page so the host lands somewhere. Ends with release `v0.3.0`
-4. Nearby map: GET with radius, approximate pins, list, eligibility filtering, city/ZIP fallback. Manual smoke test on a real iPhone and Android phone. Ends with release `v0.4.0`
+4. Nearby map: GET with radius, approximate pins, list, eligibility filtering, city/ZIP fallback. Manual smoke test on a real iPhone and Android phone. The dev only seed script (about 20 fake moments inside the launch area, never run against production) and `LAUNCH_CENTER` / `LAUNCH_RADIUS_KM` in `packages/shared` arrive here. Ends with release `v0.4.0`
 5. Join/leave: attendance table, exact location after join, capacity lock, host removal. Ends with release `v0.5.0`
 6. My Moments (Hosting, Joined, Past) + edit/cancel/delete with lock rules + settings (username) + account deletion. Ends with release `v0.6.0`
 7. Safety: report user and report moment, `ban`, `unban`, `reset-birthdate`, `erase-user`, `cancel-moment` and `list-unsent-reports` admin scripts, general rate limits, backups check, Sentry with the `app_version` tag. Ends with release `v0.7.0`
@@ -686,7 +686,7 @@ Ideas for after v1, parked here so they don't creep in.
 - Frontend: React Router, TanStack Query, optimistic Leave but not Join, no global store
 - Monorepo with shared zod package; `pg` + Kysely; feature-folder backend
 - CI with PostGIS service container; test-only login route guarded by two flags; Places behind a fakeable interface
-- Milestone 1 includes a deployed frontend page and a dev seed script
+- Milestone 1 includes a deployed frontend page. The dev seed script arrives with the nearby search in milestone 4
 - Success metric: 10 moments and 25 joins in the launch area in 30 days, at least 5 moments hosted by others
 - Launch area: ZIP 80231, 5 km radius, measured not enforced
 - Privacy Policy, Terms and a required onboarding checkbox with `terms_accepted_at`

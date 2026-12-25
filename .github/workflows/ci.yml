@@ -49,3 +49,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build --tag mingling-api .
+
+  docker-web:
+    name: Web image builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --file Dockerfile.web --build-arg VITE_API_BASE_URL=https://api.example.test --tag mingling-web .
+      - name: Single page app fallback works
+        run: |
+          docker run --detach --name web -e PORT=8080 -p 8080:8080 mingling-web
+          curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/some/deep/link | grep -q 'id="root"'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/assets/missing.js)" = 404

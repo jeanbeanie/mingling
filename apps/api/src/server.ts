@@ -3,7 +3,7 @@ import { loadConfig } from './config.js';
 import { APP_VERSION } from './version.js';
 
 const config = loadConfig();
-const server = createApp().listen(config.port, () => {
+const server = createApp({ webOrigin: config.webOrigin }).listen(config.port, () => {
   console.log(`MingLing API v${APP_VERSION} listening on port ${config.port}`);
 });
 

@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
+import cors from 'cors';
 import { API_PREFIX } from '@mingling/shared';
 import { healthRouter } from './health/routes.js';
 
@@ -16,9 +17,10 @@ const onError: ErrorRequestHandler = (err, _req, res, next) => {
   res.status(500).json({ error: { code: 'internal', message: 'Something went wrong' } });
 };
 
-export function createApp() {
+export function createApp(options: { webOrigin: string }) {
   const app = express();
   app.disable('x-powered-by');
+  app.use(cors({ origin: [options.webOrigin] }));
   app.use(express.json());
 
   // Every route is mounted under the versioned prefix.
