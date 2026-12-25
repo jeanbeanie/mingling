@@ -13,7 +13,7 @@ export function HealthBadge({ state }: { state: ApiHealth }) {
       {state === 'healthy' ? (
         <Badge className="border-transparent bg-green-700 text-white">{LABELS[state]}</Badge>
       ) : state === 'unreachable' ? (
-        <Badge variant="destructive">{LABELS[state]}</Badge>
+        <Badge className="border-transparent bg-red-700 text-white">{LABELS[state]}</Badge>
       ) : (
         <Badge variant="secondary">{LABELS[state]}</Badge>
       )}
