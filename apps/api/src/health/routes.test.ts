@@ -11,7 +11,7 @@ let server: Server;
 let base: string;
 
 beforeAll(async () => {
-  server = createApp().listen(0);
+  server = createApp({ webOrigin: 'http://localhost:5173' }).listen(0);
   await once(server, 'listening');
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
