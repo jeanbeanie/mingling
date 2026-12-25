@@ -59,13 +59,11 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 - **Out of scope:** the footer, the Sentry tag, GitHub Releases, automating the git commands, the first release (PR 2)
 - **Tests:** each rule above, with a mutation check per rule (break the guarded line, see the test fail, restore). Before the first release, work one concrete example through the real `CHANGELOG.md` layout in a scratch copy. The earlier project's parser counted entries since a marker line and got that rule wrong, Keep a Changelog avoids counting entirely
 
-### PR 2: Web skeleton, Railway deploy, seed script
+### PR 2: Web skeleton and Railway deploy
 - **Problem:** nothing is visible, and the Railway setup is unproven
 - **Done when:**
   - Vite + React + TypeScript + Tailwind + shadcn/ui page deployed, showing the title and an "API is healthy" badge that calls `GET /api/v1/health` using `VITE_API_BASE_URL`
   - Railway project with `api` (Dockerfile), PostGIS Postgres and `web`, with `app.mingling.social` and `api.mingling.social` as custom domains, migrations run through the pre-deploy command, CORS set for `WEB_ORIGIN=https://app.mingling.social`
-  - dev-only seed script puts about 20 fake moments inside `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM`, refuses to run when `NODE_ENV=production`
-  - `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM` in `packages/shared`
   - footer shows the app version (`vX.Y.Z`) by importing the root `package.json` `version`. Check that the built bundle holds only the version string, fall back to a Vite `define` if it does not
 - **Out of scope:** auth, cookies
 - **Checks:** confirm Railway pre-deploy command works for migrations, and which backup options your Railway plan gives
@@ -113,8 +111,8 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 
 ### PR 7: Nearby search backend
 - **Problem:** no way to find moments
-- **Done when:** `GET /api/v1/moments` with radius cap 25, max 100, `truncated`, soonest-first, not-ended and not-cancelled only, eligibility filter (age and pronouns), banned hosts excluded, `approx_location` from the HMAC offset with `PIN_SECRET`, `distance_km` computed from `approx_location`, public response shape only
-- **Tests:** `location`, `place_id` and `place_address` absent (including error bodies), `distance_km` equals the distance to the approximate pin so queries from different centers cannot converge on the real point, ineligible moments absent, offset stable across calls and within 300 m, radius over 25 is `400`, ended and cancelled moments absent
+- **Done when:** `GET /api/v1/moments` with radius cap 25, max 100, `truncated`, soonest-first, not-ended and not-cancelled only, eligibility filter (age and pronouns), banned hosts excluded, `approx_location` from the HMAC offset with `PIN_SECRET`, `distance_km` computed from `approx_location`, public response shape only; a dev-only seed script puts about 20 fake moments inside `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM` and refuses to run when `NODE_ENV=production`; `LAUNCH_CENTER` and `LAUNCH_RADIUS_KM` live in `packages/shared`
+- **Tests:** `location`, `place_id` and `place_address` absent (including error bodies), `distance_km` equals the distance to the approximate pin so queries from different centers cannot converge on the real point, ineligible moments absent, offset stable across calls and within 300 m, radius over 25 is `400`, ended and cancelled moments absent; the seed script exits with an error when `NODE_ENV=production`; every seeded moment lies within `LAUNCH_RADIUS_KM` of `LAUNCH_CENTER` (catches swapped latitude and longitude); the seeded moments come back from the nearby query
 
 ### PR 8: Map and list frontend
 - **Problem:** the core screen
