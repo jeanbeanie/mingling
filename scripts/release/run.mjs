@@ -17,7 +17,7 @@ const USAGE = [
 ].join('\n');
 
 // deps: readFile(path), writeFile(path, text), git(args), today(), log(line), error(line)
-// Paths are relative to the repo root. Returns the process exit code.
+// Paths are relative to the repo root. Returns the process exit code
 export function main(argv, deps) {
   if (argv[0] === 'tag') return argv.length === 1 ? runTag(deps) : fail(deps, USAGE);
 
@@ -68,7 +68,7 @@ function runRelease({ target, dryRun }, deps) {
   const current = readPackageVersion(packageText);
   const tags = listTags(git);
 
-  // 0.0.0 is the version before the first release, every later one must have been tagged.
+  // 0.0.0 is the version before the first release, every later one must have been tagged
   if (current !== '0.0.0' && !tags.includes(tagName(current))) {
     return fail(
       deps,
@@ -89,7 +89,7 @@ function runRelease({ target, dryRun }, deps) {
     return fail(deps, 'No entries under [Unreleased] in CHANGELOG.md. Nothing to release.');
   }
 
-  // Build both files before the dry run branch, so a preview fails exactly where a real run would.
+  // Build both files before the dry run branch, so a preview fails exactly where a real run would
   const nextPackage = setPackageVersion(packageText, next);
   const nextChangelog = applyRelease(changelogText, next, today());
 
@@ -119,13 +119,13 @@ function runRelease({ target, dryRun }, deps) {
 }
 
 // Git allows branch names with shell metacharacters (`feat/x;id`). The commands this script prints
-// are meant to be pasted, so anything outside a safe set is single-quoted.
+// are meant to be pasted, so anything outside a safe set is single quoted
 function shellQuote(text) {
   return /^[A-Za-z0-9._/@:+-]+$/.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
 }
 
 // A leading `+` makes git read the argument as a force push of that name. `HEAD:refs/heads/<name>`
-// names the destination explicitly, and the `+` is then just part of the branch name.
+// names the destination explicitly, and the `+` is then just part of the branch name
 function pushTarget(branch) {
   return branch.startsWith('+') ? shellQuote(`HEAD:refs/heads/${branch}`) : shellQuote(branch);
 }
@@ -140,7 +140,7 @@ function runTag(deps) {
       'Tag from main, on the merge commit. Run git switch main and git pull first.',
     );
   }
-  // `git tag` marks HEAD, so uncommitted edits to package.json would name the wrong release.
+  // `git tag` marks HEAD, so uncommitted edits to package.json would name the wrong release
   if (git(['status', '--porcelain']).trim() !== '') {
     return fail(deps, 'Working tree is dirty. Commit or stash your changes first.');
   }

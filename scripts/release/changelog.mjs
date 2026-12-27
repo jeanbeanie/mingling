@@ -1,5 +1,5 @@
 // CHANGELOG.md follows Keep a Changelog: `## [Unreleased]` on top, then `## [X.Y.Z] - date`
-// sections newest first. Entries are bullets grouped under `### Added` and the like.
+// sections newest first. Entries are bullets grouped under `### Added` and the like
 const UNRELEASED = '## [Unreleased]';
 const GROUPS = ['Added', 'Changed', 'Deprecated', 'Removed', 'Fixed', 'Security'];
 
@@ -15,7 +15,7 @@ function trimBlankEdges(lines) {
   return lines.slice(start, end);
 }
 
-// Splits the file around the Unreleased section.
+// Splits the file around the Unreleased section
 function splitUnreleased(changelogText) {
   const lines = changelogText.split('\n');
   const start = lines.findIndex((line) => line.trimEnd() === UNRELEASED);
@@ -31,7 +31,7 @@ function splitUnreleased(changelogText) {
 
 // Returns the groups under Unreleased that have at least one bullet, in file order.
 // Empty groups are dropped. A bullet outside a group or a group name that is not a Keep a
-// Changelog one is an error, so a mistake is caught here and not shipped in a release.
+// Changelog one is an error, so a mistake is caught here and not shipped in a release
 export function unreleasedGroups(changelogText) {
   const { body } = splitUnreleased(changelogText);
   const groups = [];
@@ -55,7 +55,7 @@ export function unreleasedGroups(changelogText) {
   return groups
     .map((group) => ({ name: group.name, lines: trimBlankEdges(group.lines) }))
     .map((group) => {
-      // Only "- " entries are read, so anything else in a group would be dropped without a word.
+      // Only "- " entries are read, so anything else in a group would be dropped without a word
       const other = group.lines.find((line) => /^[*+] /.test(line));
       if (other) throw new Error(`Use "- " for entries, found: ${other}`);
       const hasEntry = group.lines.some((line) => line.startsWith('- '));
@@ -79,7 +79,7 @@ export function hasVersionHeading(changelogText, version) {
   return changelogText.split('\n').some((line) => line.startsWith(prefix));
 }
 
-// Moves the Unreleased entries under `## [version] - date` and leaves a fresh empty Unreleased.
+// Moves the Unreleased entries under `## [version] - date` and leaves a fresh empty Unreleased
 export function applyRelease(changelogText, version, isoDate) {
   const groups = unreleasedGroups(changelogText);
   const { before, after } = splitUnreleased(changelogText);

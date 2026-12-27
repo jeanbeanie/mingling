@@ -1,9 +1,9 @@
-# API image, built from the repo root. Railway builds this for the `api` service.
+# API image, built from the repo root. Railway builds this for the `api` service
 FROM node:22-slim AS build
 RUN corepack enable
 WORKDIR /app
 
-# Manifests first so the install layer is cached until a dependency changes.
+# Manifests first so the install layer is cached until a dependency changes
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/

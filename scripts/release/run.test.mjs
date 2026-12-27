@@ -29,7 +29,7 @@ const EMPTY_CHANGELOG =
   '# Changelog\n\n## [Unreleased]\n\n## [0.1.0] - 2026-12-01\n\n### Added\n\n- Older\n';
 
 // Fake repo. `git` goes through the real read only allowlist, so a script that tried to run a
-// write command would throw here too.
+// write command would throw here too
 function setup({
   version = '0.1.0',
   changelog = CHANGELOG,

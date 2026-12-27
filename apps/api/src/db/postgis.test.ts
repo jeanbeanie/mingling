@@ -6,7 +6,7 @@ import { withTempDatabase } from '../test/temp-database.js';
 
 const REAL_MIGRATIONS = new URL('../../migrations', import.meta.url).pathname;
 
-// Launch area centre (ZIP 80231) from the design doc.
+// Launch area centre (ZIP 80231) from the design doc
 const CENTER = { lat: 39.67932, lng: -104.88433 };
 
 type ProbeDatabase = {
@@ -15,7 +15,7 @@ type ProbeDatabase = {
 
 // Proves Kysely handles the radius query the nearby map will use: a `geography` column, a point
 // built with ST_MakePoint and an `ST_DWithin` filter in metres. If this stops working, reopen the
-// database access decision in the design doc (6.21) before building on it.
+// database access decision in the design doc (6.21) before building on it
 describe('Kysely with PostGIS', () => {
   it('finds only the points inside a radius, nearest first, with distances in metres', async () => {
     await withTempDatabase(async (url) => {
@@ -35,7 +35,7 @@ describe('Kysely with PostGIS', () => {
 
         const point = (lat: number, lng: number) =>
           sql`ST_SetSRID(ST_MakePoint(${lng}, ${lat}), 4326)::geography`;
-        // About 0, 1.1 km, 3.3 km and 11 km north of the centre, plus Boulder (far away).
+        // About 0, 1.1 km, 3.3 km and 11 km north of the centre, plus Boulder (far away)
         const rows = [
           { name: 'centre', lat: CENTER.lat },
           { name: '1km', lat: CENTER.lat + 0.01 },

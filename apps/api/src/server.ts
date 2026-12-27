@@ -7,7 +7,7 @@ const server = createApp({ webOrigin: config.webOrigin }).listen(config.port, ()
   console.log(`MingLing API v${APP_VERSION} listening on port ${config.port}`);
 });
 
-// Railway sends SIGTERM on deploy, stop taking new connections and let requests finish.
+// Railway sends SIGTERM on deploy, stop taking new connections and let requests finish
 function shutdown() {
   server.close(() => process.exit(0));
 }

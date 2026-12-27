@@ -4,21 +4,21 @@ import type pg from 'pg';
 
 const FILE_NAME = /^(\d{4})_[a-z0-9_]+\.sql$/;
 
-// Any constant works, it only has to be the same in every process that runs migrations.
+// Any constant works, it only has to be the same in every process that runs migrations
 const ADVISORY_LOCK_KEY = 727_001;
 
 /**
  * Applies the numbered plain SQL files in `dir` that are not recorded yet, in order. Each file runs
  * in its own transaction together with its bookkeeping row, so a failing file leaves nothing behind.
- * Returns the names of the files applied by this call.
+ * Returns the names of the files applied by this call
  */
 export async function runMigrations(pool: pg.Pool, dir: string): Promise<string[]> {
   const files = await listMigrationFiles(dir);
 
-  // One dedicated connection so the advisory lock and the migrations share a session.
+  // One dedicated connection so the advisory lock and the migrations share a session
   const client = await pool.connect();
   try {
-    // Two deploys starting at once must not apply the same migration twice.
+    // Two deploys starting at once must not apply the same migration twice
     await client.query('SELECT pg_advisory_lock($1)', [ADVISORY_LOCK_KEY]);
     try {
       await client.query(`
@@ -30,7 +30,7 @@ export async function runMigrations(pool: pg.Pool, dir: string): Promise<string[
       const { rows } = await client.query<{ name: string }>('SELECT name FROM schema_migrations');
       const applied = new Set(rows.map((r) => r.name));
 
-      // A recorded migration whose file is gone means this checkout is older than the database.
+      // A recorded migration whose file is gone means this checkout is older than the database
       const onDisk = new Set(files);
       const missing = [...applied].filter((name) => !onDisk.has(name));
       if (missing.length > 0) {

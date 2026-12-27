@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 
 // The only git calls the release script may make, all read only. It prints the commands that
-// change history (add, commit, push, tag) and never runs them.
+// change history (add, commit, push, tag) and never runs them
 export function assertReadOnlyGit(args) {
   const [subcommand, ...rest] = args;
   const allowed =

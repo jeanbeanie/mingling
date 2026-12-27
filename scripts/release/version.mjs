@@ -38,7 +38,7 @@ export function readPackageVersion(packageText) {
 }
 
 // Replaces only the value of the first top level version field, then checks that the result is
-// still valid JSON with the new version, so a wrong match can never corrupt package.json.
+// still valid JSON with the new version, so a wrong match can never corrupt package.json
 export function setPackageVersion(packageText, version) {
   const updated = packageText.replace(VERSION_FIELD_RE, `$1${version}$2`);
   if (updated === packageText) throw new Error('No version field in package.json');
