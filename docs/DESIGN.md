@@ -620,7 +620,7 @@ Where it runs, how it gets there, and how to roll back.
 - Domain and hostnames: `mingling.social` is registered at Porkbun, with DNS managed there (Cloudflare-powered). The web app runs on `app.mingling.social` and the API on `api.mingling.social`, both added as custom domains on the Railway services through DNS records Railway shows (CNAME at the subdomains). Production values: `WEB_ORIGIN=https://app.mingling.social`, `COOKIE_DOMAIN=mingling.social`, `VITE_API_BASE_URL=https://api.mingling.social`, Google OAuth redirect `https://api.mingling.social/api/v1/auth/google/callback`. Resend needs its SPF and DKIM records added at the same DNS. Keep auto-renew on and the registrar lock enabled, the cookie and OAuth depend on this domain. Default `*.up.railway.app` hostnames cannot share a cookie across subdomains (verified: the suffix is on the public suffix list)
 - Migrations run as Railway's pre-deploy command, before the new version takes traffic. They are forward-only and additive (expand, then contract). Destructive migrations ship as their own release
 - Rollback: redeploy the previous Railway deployment. Safe because of the additive migration rule
-- Backups: Railway volume backups exist (manual, or daily/weekly/monthly schedules). Schedules are on by default only for Postgres templates in Pro or Enterprise workspaces, so check your plan before launch. If it is not enough, add a nightly `pg_dump` job (Milestone 7). Restore a backup once into a new service before launch to prove it works
+- Backups: a nightly `backup` cron service dumps the database with `pg_dump`, encrypts it with age and uploads it to AWS S3 with a put only key. Each dump is kept about 37 days. See `docs/BACKUPS.md`
 ### 9.3 Done When
 A concrete, checkable definition of v1 being finished.
 - user can login with oauth and finish onboarding, create/edit/cancel/delete a moment, or join one that has already been created. Moment is viewable on the map and in the nearby list on `/` once created.
@@ -655,7 +655,7 @@ Ideas for after v1, parked here so they don't creep in.
 - Visual design: colors, theme and mockups are not decided
 - Resolved: `id` columns are `uuid` (not guessable or countable, which fits hiding moments from ineligible users)
 - Resolved: the tombstone keeps a `report_summary` text for reports against a banned user (see 5.1)
-- Whether Railway backup schedules are available on your plan, and whether a `pg_dump` job is needed
+- Resolved: Hobby plan has no backups, so a nightly `pg_dump` job to AWS S3 runs instead (see `docs/BACKUPS.md`)
 - Google production OAuth requirements (a privacy policy link is believed to be required): check when creating the production client
 - Whether to get a legal review of the Privacy Policy and Terms before a public launch (drafts are written from this doc, the assistant is not a lawyer)
 - Launch plan: who hosts the first moments and where the launch is promoted is not designed yet

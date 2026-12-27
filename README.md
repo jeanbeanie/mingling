@@ -11,6 +11,7 @@ and `api.mingling.social`. The first public launch is planned for one neighborho
 
 - [Design doc](docs/DESIGN.md): what is being built and why, with the tradeoffs behind each decision
 - [Build plan](docs/PLAN.md): the pull request sequence and what each one delivers
+- [Backups](docs/BACKUPS.md): nightly database backups and how to test a restore
 - [Releasing](docs/RELEASING.md): how versions, the changelog and tags work
 - [Changelog](CHANGELOG.md): what changed in each release
 
@@ -23,6 +24,7 @@ and `api.mingling.social`. The first public launch is planned for one neighborho
 | `packages/shared` | Zod schemas and constants used by both the API and the web app        |
 | `scripts`         | Release tooling                                                       |
 | `docs`            | Design doc, build plan, release procedure                             |
+| `ops/backup`      | Nightly database backup image scripts                                 |
 
 ## Local development
 
@@ -53,10 +55,11 @@ The API answers at <http://localhost:3000/api/v1/health> and the web page at
 
 ### Container images
 
-The API and the web page each build into a container image from the repo root.
+The API, the web page and the backup job each build into a container image from the repo root.
 
 ```sh
 docker build --tag mingling-api .
+docker build --file Dockerfile.backup --tag mingling-backup .
 docker build --file Dockerfile.web --build-arg VITE_API_BASE_URL=http://localhost:3000 --tag mingling-web .
 ```
 

@@ -70,6 +70,18 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 - **Owner action:** in Porkbun DNS, add the records Railway shows for `app.` and `api.`. Keep auto-renew and the registrar lock on for `mingling.social`
 - **Release:** the PR adds `Added` bullets under `[Unreleased]` (health route with version, web page, version footer) so the release is not empty. The last commit is `Release v0.1.0` (run `pnpm release minor`, the first release bumps `0.0.0` to `0.1.0`), tagged after the deploy is healthy and `GET /api/v1/health` shows `0.1.0`
 
+### PR 3a: Nightly database backups
+- **Problem:** the production database has no backups, and PR 3b and PR 3c start storing accounts
+- **Done when:**
+  - `Dockerfile.backup` builds an image whose `pg_dump` is major 17
+  - `ops/backup/backup.sh` dumps the database, encrypts the dump with age to a public key, uploads it to object storage with one `PutObject` call under `postgres/mingling-<UTC stamp>.dump.age`, pings healthchecks, and exits non zero on any failure
+  - a CI job builds the image and runs a round trip into a scratch database: seed, back up, check the file is age encrypted, decrypt, restore, read the marker row back. A failure case must exit non zero and write no file
+  - a Railway `backup` cron service runs nightly at 09:00 UTC on the private network
+  - the bucket keeps each dump for about 37 days, and the backup key can only upload
+  - `docs/BACKUPS.md` describes the job, the settings, the variable names, key rotation and the restore test
+  - **Acceptance:** the owner downloads a real nightly dump, runs `ops/backup/restore-check.sh` into a throwaway local PostGIS container, and sees the migrations table in the restored database
+- **Out of scope:** point in time recovery, backup of the Railway volume itself, restoring into Railway (a rehearsal in PR 14), automatic restore tests on a schedule
+
 ### PR 3: Auth backend
 - **Problem:** nobody can sign in, and every later route needs a user and a session
 - **Done when:**
@@ -144,7 +156,7 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 
 ### PR 13: Safety
 - **Problem:** no moderation
-- **Done when:** report endpoints from an attendee list and from a moment page without joining (same-moment rule for the first, not the host's own moment for the second, no self-report, unique, 5/hour), `Report` table with snapshot and `notified_at`, the report is stored first and the Resend email to `ADMIN_EMAIL` is best-effort, admin scripts (`ban`, `unban`, `reset-birthdate`, `erase-user` writing `Tombstone.report_summary`, `cancel-moment`, `list-unsent-reports`) reusing the services, ban deletes sessions, Sentry set up with the `app_version` tag (the version from the root `package.json`) and the scrub including query strings, backups check or `pg_dump` job
+- **Done when:** report endpoints from an attendee list and from a moment page without joining (same-moment rule for the first, not the host's own moment for the second, no self-report, unique, 5/hour), `Report` table with snapshot and `notified_at`, the report is stored first and the Resend email to `ADMIN_EMAIL` is best-effort, admin scripts (`ban`, `unban`, `reset-birthdate`, `erase-user` writing `Tombstone.report_summary`, `cancel-moment`, `list-unsent-reports`) reusing the services, ban deletes sessions, Sentry set up with the `app_version` tag (the version from the root `package.json`) and the scrub including query strings, backups check
 - **Tests:** report rules and both report paths, report stored when the email fails, ban script clears sessions and `403 banned` follows, unban restores access, cancel-moment hides the moment, birthdate reset
 - **Release:** last commit is `Release v0.7.0`
 
@@ -180,6 +192,7 @@ Each PR has a mini ticket. Sizes are rough, not limits.
 | Bad public moments can be reported | Report a moment without joining it (PR 13) |
 | Version has one source of truth | `GET /api/v1/health` returns the root `package.json` version (PR 1) |
 | Release script is safe and correct | Refusals on `main`, dirty tree, detached HEAD, non-increasing version, empty `[Unreleased]`. Never runs a writing git command. `--dry-run` writes nothing. A release moves the bullets under the new heading (PR 1b) |
+| Backups restore: CI round trip and a restore of a real nightly dump (PR 3a) | `ops/backup/round-trip.sh` in CI seeds, backs up, decrypts and restores, and the owner restores a real dump with `restore-check.sh` (PR 3a) |
 
 CI runs everything on each PR. Locally, run only the tests for the files you changed.
 
@@ -189,7 +202,7 @@ CI runs everything on each PR. Locally, run only the tests for the files you cha
 - The shared cookie and the production OAuth redirect depend on `mingling.social`. Keep auto-renew and the registrar lock on, the renewal is $34.50 a year
 - Places type names were verified, but the real response for a given place still depends on Google's data, so test a few real places by hand in PR 6
 - Google production OAuth may need a privacy policy link, check early (PR 14 or earlier)
-- Railway pre-deploy and backups depend on your plan, check in PR 2
+- Backups run on a separate image with `pg_dump` 17. A Postgres major upgrade must update `Dockerfile.backup` first, losing the age private key loses every backup, and the AWS key in Railway is long lived, so it is put only and rotated yearly
 - Playwright runs Chromium only in CI, so iOS Safari and Android Chrome quirks are caught only by the manual smoke tests in PR 8 and PR 14
 - The release scripts come from another project whose changelog format differs, so PR 1b rewrites the changelog handling and tests it on the real layout
 
