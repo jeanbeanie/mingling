@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Restore an encrypted dump into a throwaway PostGIS container and print a check query
 # usage: restore-check.sh <encrypted dump> <age identity file> [check sql]
+# RESTORE_REPEAT=1 also restores again into the same database and wants a refusal
 set -euo pipefail
 
 if [ "$#" -lt 2 ]; then
@@ -25,7 +26,8 @@ net="mingling-backup-check-$$-net"
 db="mingling-backup-check-$$-db"
 
 cleanup() {
-  docker rm -f "$db" >/dev/null 2>&1 || true
+  # -v also drops the anonymous volume, it holds a full copy of the database
+  docker rm -fv "$db" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
@@ -52,10 +54,29 @@ fi
 # a fresh database from template1 has no extensions, the dump brings them back
 docker exec "$db" psql -X -v ON_ERROR_STOP=1 -U check -d check -c 'CREATE DATABASE restored' >/dev/null
 
-docker run --rm --network "$net" \
-  -v "$dump:/in/dump.age:ro" \
-  -v "$identity:/in/identity.txt:ro" \
-  --entrypoint /usr/local/bin/restore.sh \
-  mingling-backup /in/dump.age /in/identity.txt "postgres://check:check@$db:5432/restored" >/dev/null
+# the image runs as uid 70, so run it as the host user to read a 0600 key
+restore_into() {
+  docker run --rm --network "$net" --user "$(id -u):$(id -g)" \
+    -v "$dump:/in/dump.age:ro" \
+    -v "$identity:/in/identity.txt:ro" \
+    --entrypoint /usr/local/bin/restore.sh \
+    mingling-backup /in/dump.age /in/identity.txt "postgres://check:check@$db:5432/restored"
+}
+
+restore_into >/dev/null
 
 docker exec "$db" psql -X -tA -v ON_ERROR_STOP=1 -U check -d restored -c "$sql"
+
+if [ "${RESTORE_REPEAT:-}" = 1 ]; then
+  # a second restore into the same database must stop on "already exists"
+  if repeat_out=$(restore_into 2>&1); then
+    echo "restore-check: second restore into the same database was accepted" >&2
+    exit 1
+  fi
+  if ! grep -q 'already exists' <<<"$repeat_out"; then
+    echo "restore-check: second restore stopped for another reason" >&2
+    printf '%s\n' "$repeat_out" >&2
+    exit 1
+  fi
+  echo "restore-check: second restore refused" >&2
+fi

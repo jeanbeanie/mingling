@@ -13,7 +13,8 @@ src="mingling-backup-check-$$-src"
 work=$(mktemp -d)
 
 cleanup() {
-  docker rm -f "$src" >/dev/null 2>&1 || true
+  # -v also drops the anonymous volume, it holds a full copy of the database
+  docker rm -fv "$src" >/dev/null 2>&1 || true
   docker network rm "$net" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -31,11 +32,17 @@ out="$work/out"
 mkdir "$out"
 chmod 777 "$out"
 
+# key made as the host user with age-keygen -o, so it is 0600 like the owner's key
+me="$(id -u):$(id -g)"
 docker network create "$net" >/dev/null
+docker run --rm --user "$me" -v "$work:/work" --entrypoint age-keygen "$image" -o /work/key.txt
 
-docker run --rm --entrypoint age-keygen "$image" >"$key"
-chmod 644 "$key"
-recipient=$(docker run --rm -v "$key:/key.txt:ro" --entrypoint age-keygen "$image" -y /key.txt)
+key_mode=$(stat -c %a "$key")
+if [ "$key_mode" != 600 ]; then
+  echo "round trip: key mode is $key_mode, expected 600" >&2
+  exit 1
+fi
+recipient=$(docker run --rm --user "$me" -v "$key:/key.txt:ro" --entrypoint age-keygen "$image" -y /key.txt)
 
 wait_ready() {
   local name=$1
@@ -60,8 +67,10 @@ CREATE TABLE backup_marker (note text, spot geography(Point, 4326));
 INSERT INTO backup_marker VALUES ('round trip', ST_MakePoint(-104.99, 39.74));
 SQL
 
+good_url="postgres://check:check@$src:5432/check"
+
 docker run --rm --network "$net" \
-  -e DATABASE_URL="postgres://check:check@$src:5432/check" \
+  -e DATABASE_URL="$good_url" \
   -e BACKUP_AGE_RECIPIENT="$recipient" \
   -e BACKUP_DEST=/out \
   -v "$out:/out" \
@@ -80,39 +89,66 @@ if [ "$header" != "age-encryption.org/v1" ]; then
   exit 1
 fi
 
-got=$("$here/restore-check.sh" "$dump" "$key" "SELECT note || ' ' || ST_AsText(spot::geometry) FROM backup_marker")
+# the repeat restore must be refused, a failed restore has to be loud and exit non zero
+if ! got=$(RESTORE_REPEAT=1 "$here/restore-check.sh" "$dump" "$key" "SELECT note || ' ' || ST_AsText(spot::geometry) FROM backup_marker"); then
+  echo "round trip: restore check failed or the second restore was accepted" >&2
+  exit 1
+fi
 if [ "$got" != "round trip POINT(-104.99 39.74)" ]; then
   echo "round trip: marker row came back as: $got" >&2
   exit 1
 fi
 echo "round trip: marker row restored"
 
-# a wrong password must stop the run before any file is written
+# one backup run that must stop at a step, and nothing may land in its folder
+expect_stop() {
+  local name=$1 step=$2 folder=$3
+  shift 3
+  local log="$work/$name.log"
+  if docker run --rm --network "$net" "$@" "$image" >"$log" 2>&1; then
+    echo "round trip: $name exited zero" >&2
+    exit 1
+  fi
+  # only the step line is echoed, the tool's own text would trip the grep
+  if ! grep -F "backup failed: $step" "$log"; then
+    echo "round trip: $name did not stop at $step" >&2
+    exit 1
+  fi
+  if [ -n "$(find "$folder" -mindepth 1 -print -quit)" ]; then
+    echo "round trip: $name wrote a file" >&2
+    exit 1
+  fi
+  echo "round trip: $name exits non zero and writes no file"
+}
+
+# a wrong password must stop at pg_dump before any file is written
 fail_out="$work/out-fail"
-fail_log="$work/fail.log"
 mkdir "$fail_out"
 chmod 777 "$fail_out"
-
-if docker run --rm --network "$net" \
+expect_stop "wrong password" pg_dump "$fail_out" \
   -e DATABASE_URL="postgres://check:wrong@$src:5432/check" \
   -e BACKUP_AGE_RECIPIENT="$recipient" \
   -e BACKUP_DEST=/out \
-  -v "$fail_out:/out" \
-  "$image" >"$fail_log" 2>&1; then
-  echo "round trip: failure case exited zero" >&2
-  exit 1
-fi
+  -v "$fail_out:/out"
 
-# only the step line is echoed, pg_dump's own text would trip the grep
-grep -F 'backup failed: pg_dump' "$fail_log" || {
-  echo "round trip: failure case did not stop at pg_dump" >&2
-  exit 1
-}
+# a bad recipient must stop at encrypt, the database itself is fine
+enc_out="$work/out-enc"
+mkdir "$enc_out"
+chmod 777 "$enc_out"
+expect_stop "bad recipient" encrypt "$enc_out" \
+  -e DATABASE_URL="$good_url" \
+  -e BACKUP_AGE_RECIPIENT=not-a-key \
+  -e BACKUP_DEST=/out \
+  -v "$enc_out:/out"
 
-if [ -n "$(find "$fail_out" -mindepth 1 -print -quit)" ]; then
-  echo "round trip: failure case wrote a file" >&2
-  exit 1
-fi
-echo "round trip: failure case exits non zero and writes no file"
+# mode 555 gives the image user no write bit, so the upload has to fail
+ro_out="$work/out-ro"
+mkdir "$ro_out"
+chmod 555 "$ro_out"
+expect_stop "unwritable destination" upload "$ro_out" \
+  -e DATABASE_URL="$good_url" \
+  -e BACKUP_AGE_RECIPIENT="$recipient" \
+  -e BACKUP_DEST=/out-ro \
+  -v "$ro_out:/out-ro"
 
 echo "round trip ok"

@@ -12,5 +12,5 @@ trap 'rm -rf "$work"' EXIT
 
 age --decrypt --identity "$identity" --output "$work/db.dump" "$dump"
 
-# exit on the first error so a broken restore never looks fine
+# stop at the first error instead of carrying on, pg_restore exits non zero either way
 pg_restore --no-owner --no-privileges --exit-on-error --dbname="$target" "$work/db.dump"
