@@ -1,0 +1,18 @@
+# Backup image, built from the repo root. Railway builds this for the `backup` service
+# (set RAILWAY_DOCKERFILE_PATH=Dockerfile.backup on that service)
+# Base is postgres so pg_dump matches the server major, bump it with Postgres
+FROM postgres:17-alpine
+RUN apk add --no-cache rclone age curl
+
+COPY ops/backup/backup.sh ops/backup/restore.sh /usr/local/bin/
+RUN chmod 0755 /usr/local/bin/backup.sh /usr/local/bin/restore.sh
+
+# the backup key may only PutObject, so skip bucket creation and every read back
+ENV RCLONE_CONFIG_OFFSITE_TYPE=s3 \
+    RCLONE_CONFIG_OFFSITE_PROVIDER=AWS \
+    RCLONE_CONFIG_OFFSITE_NO_CHECK_BUCKET=true \
+    RCLONE_CONFIG_OFFSITE_NO_HEAD=true \
+    RCLONE_CONFIG_OFFSITE_NO_HEAD_OBJECT=true
+
+USER postgres
+ENTRYPOINT ["/usr/local/bin/backup.sh"]
