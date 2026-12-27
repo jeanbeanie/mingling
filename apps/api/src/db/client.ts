@@ -3,7 +3,7 @@ import pg from 'pg';
 
 /**
  * Tables are added to this interface as migrations create them. PostGIS values are written and
- * read with raw `sql` fragments, because Kysely has no native `geography` type.
+ * read with raw `sql` fragments, because Kysely has no native `geography` type
  */
 // eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface Database {}

@@ -61,3 +61,17 @@ jobs:
           docker run --detach --name web -e PORT=8080 -p 8080:8080 mingling-web
           curl --fail --silent --show-error --retry 10 --retry-all-errors --retry-delay 1 http://127.0.0.1:8080/some/deep/link | grep -q 'id="root"'
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/assets/missing.js)" = 404
+
+  backup:
+    name: Backup image round trip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the backup image
+        run: docker build --file Dockerfile.backup --tag mingling-backup .
+      - name: pg_dump is major 17
+        run: docker run --rm --entrypoint pg_dump mingling-backup --version | grep -E ' 17\.'
+      - name: ShellCheck the backup scripts
+        run: docker run --rm -v "$PWD:/mnt" -w /mnt koalaman/shellcheck:stable ops/backup/*.sh
+      - name: Restore round trip
+        run: bash ops/backup/round-trip.sh

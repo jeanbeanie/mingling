@@ -7,7 +7,7 @@ const notFound: RequestHandler = (_req, res) => {
   res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });
 };
 
-// Errors always look like { error: { code, message } }, and never leak the cause to the client.
+// Errors always look like { error: { code, message } }, and never leak the cause to the client
 const onError: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) {
     next(err);
@@ -23,7 +23,7 @@ export function createApp(options: { webOrigin: string }) {
   app.use(cors({ origin: [options.webOrigin] }));
   app.use(express.json());
 
-  // Every route is mounted under the versioned prefix.
+  // Every route is mounted under the versioned prefix
   const v1 = express.Router();
   v1.use(healthRouter);
   app.use(API_PREFIX, v1);

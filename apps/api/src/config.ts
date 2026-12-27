@@ -9,7 +9,7 @@ const envSchema = z
     WEB_ORIGIN: z.string().optional(),
   })
   .transform((env, ctx) => {
-    // A blank WEB_ORIGIN counts as unset.
+    // A blank WEB_ORIGIN counts as unset
     const webOrigin = env.WEB_ORIGIN?.trim() ? env.WEB_ORIGIN : undefined;
     if (webOrigin === undefined) {
       if (env.NODE_ENV === 'production') {
@@ -38,7 +38,7 @@ export interface Config {
   webOrigin: string;
 }
 
-// Only the scheme, host and port. No path, query, trailing slash or credentials.
+// Only the scheme, host and port. No path, query, trailing slash or credentials
 function isBareOrigin(value: string): boolean {
   let url: URL;
   try {

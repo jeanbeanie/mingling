@@ -3,7 +3,7 @@ import pg from 'pg';
 
 /**
  * Creates a fresh, empty database on the server in DATABASE_URL, runs `fn` with a connection URL
- * for it, then drops it. Tests get real Postgres without touching the development database.
+ * for it, then drops it. Tests get real Postgres without touching the development database
  */
 export async function withTempDatabase<T>(fn: (databaseUrl: string) => Promise<T>): Promise<T> {
   const base = process.env.DATABASE_URL;
