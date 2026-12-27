@@ -30,7 +30,8 @@ Each run does this, in order:
 If any step fails, the script prints `backup failed: <step>`, pings the healthchecks `/fail`
 URL, and exits with a non zero code. A failed ping never fails the backup.
 
-The job deletes nothing. It writes one new file per night.
+The job deletes nothing. It writes one new file per night. Old backups are removed by the bucket
+lifecycle rules, see "Retention".
 
 ## What a backup is
 
@@ -163,13 +164,15 @@ Test a restore with a real nightly dump, in a throwaway local database. You need
    ```
 
    This starts a throwaway PostGIS container, restores the dump into it with `restore.sh`, and
-   prints `schema_migrations` and the list of tables in `public`. The container and its network
-   are removed on exit.
+   prints `schema_migrations` and the list of tables in `public`. The restore runs as your own user,
+   so a key file with mode 600 works. The container, its data volume and its network are removed on
+   exit.
 
 3. Pass a SQL query as the third argument to check other data.
 
-`ops/backup/round-trip.sh` runs the same steps with a seeded test database and a new key. CI runs
-it as the `Backup image round trip` job.
+`ops/backup/round-trip.sh` runs the same steps with a seeded test database and a new key. It also
+checks that a wrong database password, a bad age key and an unwritable destination each stop the
+job with no file written. CI runs it as the `Backup image round trip` job.
 
 ## Restoring into Railway in an emergency
 

@@ -15,7 +15,7 @@ and `api.mingling.social`. The first public launch is planned for one neighborho
 | -------- | ----------------------------------------------------------------------------------------------------- |
 | Language | TypeScript 6 in strict mode, across the API, the web app and the shared package                       |
 | Monorepo | pnpm workspaces: `apps/api`, `apps/web` and `packages/shared` (Zod schemas used by client and server) |
-| API      | Express 5, Kysely for typed SQL, PostgreSQL 17 with PostGIS, Zod request validation                   |
+| API      | Express 5, Kysely for typed SQL, PostgreSQL 17 with PostGIS, Zod schemas for config and responses     |
 | Web      | React 19, Vite 8, Tailwind CSS 4, shadcn/ui                                                           |
 | Testing  | Vitest 5 and Testing Library. API tests run against real throwaway Postgres databases, not mocks      |
 | Infra    | Docker multistage images, Railway, Caddy, GitHub Actions                                              |
@@ -26,9 +26,10 @@ and `api.mingling.social`. The first public launch is planned for one neighborho
   request and smoke tests the web image: deep links fall back to the app, and a missing asset
   returns a real 404.
 - **Encrypted nightly database backups.** `pg_dump`, then `age` encryption before the file leaves
-  the server, then an upload to S3 with an IAM key that can only add files under one prefix. A
-  healthchecks.io dead man's switch alerts when a night is missed. CI proves a backup restores,
-  including PostGIS data.
+  the server, then an upload to S3 with an IAM key that can only add files under one prefix. The job
+  pings a healthchecks.io dead man's switch, so a missed night raises an alert. CI proves a backup
+  restores, including PostGIS data, and that a bad database password, age key or destination stops
+  the job without writing a file.
 - **Migrations as a deploy step.** A small SQL migration runner (numbered files, one transaction per
   file, an advisory lock) runs as Railway's pre deploy command, before new code takes traffic.
 - **Custom release tooling.** Version, changelog and tag commands that refuse unsafe states (on
@@ -44,7 +45,7 @@ and `api.mingling.social`. The first public launch is planned for one neighborho
 
 - Privacy first location: the exact place stays hidden until someone joins, and map pins are offset
   with a keyed hash.
-- Google sign in with PKCE, hashed server side sessions and an 18+ check.
+- Google sign in, server side sessions and an 18+ check.
 - Race safe joining with row locks, so two people cannot take the last seat.
 
 ## Documentation

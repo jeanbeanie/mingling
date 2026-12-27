@@ -613,7 +613,7 @@ Small, shippable slices in order, each with its own definition of done.
 8. Polish + launch in one neighborhood: FAQ, Privacy and Terms pages (with host rules and safety guidance), production OAuth client verified for launch, Google daily quotas and a billing alert, one backup restore test, manual iPhone and Android smoke test. Ends with release `v0.8.0`, then `v1.0.0` on the launch day
 ### 9.2 Deployment Plan
 Where it runs, how it gets there, and how to roll back.
-- Railway project with three services: `api` (built from the repo `Dockerfile`), PostGIS Postgres, and static `web`
+- Railway project with four services: `api` (built from the repo `Dockerfile`), PostGIS Postgres, static `web`, and the nightly `backup` cron job (`Dockerfile.backup`)
 - Local development on `localhost` (web 5173, API 3000) with a `docker-compose.yml` PostGIS service. `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` are for the database container only (local compose and the CI service container). The app needs only `DATABASE_URL`. On Railway `DATABASE_URL` references the Postgres service. Locally `COOKIE_DOMAIN` is unset, ports on `localhost` share a site, so the cookie works
 - API variables: `DATABASE_URL`, `SESSION_SECRET`, `PIN_SECRET`, `COOKIE_DOMAIN`, `WEB_ORIGIN`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_PLACES_SERVER_KEY` (restricted to the Places API), `RESEND_API_KEY`, `ADMIN_EMAIL`, `SENTRY_DSN_API`, `ENABLE_TEST_LOGIN` (never set in production). Railway supplies `PORT`
 - Web build variables (public, baked in by Vite): `VITE_API_BASE_URL`, `VITE_GOOGLE_MAPS_BROWSER_KEY` (restricted to the app domain), `VITE_SENTRY_DSN`. No secrets in `VITE_` variables
