@@ -7,6 +7,46 @@ meetups rather than organized events.
 **Status:** early development. The API and a first web page run on Railway at `app.mingling.social`
 and `api.mingling.social`. The first public launch is planned for one neighborhood in Denver.
 
+## Highlights
+
+**Tech stack**
+
+| Area     | Choices                                                                                               |
+| -------- | ----------------------------------------------------------------------------------------------------- |
+| Language | TypeScript 6 in strict mode, across the API, the web app and the shared package                       |
+| Monorepo | pnpm workspaces: `apps/api`, `apps/web` and `packages/shared` (Zod schemas used by client and server) |
+| API      | Express 5, Kysely for typed SQL, PostgreSQL 17 with PostGIS, Zod request validation                   |
+| Web      | React 19, Vite 8, Tailwind CSS 4, shadcn/ui                                                           |
+| Testing  | Vitest 5 and Testing Library. API tests run against real throwaway Postgres databases, not mocks      |
+| Infra    | Docker multistage images, Railway, Caddy, GitHub Actions                                              |
+
+**What is built**
+
+- **Three container images from one repo** (API, web and backup). CI builds all three on every pull
+  request and smoke tests the web image: deep links fall back to the app, and a missing asset
+  returns a real 404.
+- **Encrypted nightly database backups.** `pg_dump`, then `age` encryption before the file leaves
+  the server, then an upload to S3 with an IAM key that can only add files under one prefix. A
+  healthchecks.io dead man's switch alerts when a night is missed. CI proves a backup restores,
+  including PostGIS data.
+- **Migrations as a deploy step.** A small SQL migration runner (numbered files, one transaction per
+  file, an advisory lock) runs as Railway's pre deploy command, before new code takes traffic.
+- **Custom release tooling.** Version, changelog and tag commands that refuse unsafe states (on
+  `main`, a dirty tree, a version that does not increase, an empty changelog) and never run a
+  writing git command. Every rule has a test, and each test was checked by breaking the rule it
+  guards.
+- **One source of truth for the version.** The root `package.json` feeds the health endpoint and the
+  web footer.
+- **Geospatial queries proven early.** A PostGIS radius query (`ST_DWithin` on a `geography`
+  column) runs through Kysely before any feature depends on it.
+
+**Designed, in progress** (see the [design doc](docs/DESIGN.md))
+
+- Privacy first location: the exact place stays hidden until someone joins, and map pins are offset
+  with a keyed hash.
+- Google sign in with PKCE, hashed server side sessions and an 18+ check.
+- Race safe joining with row locks, so two people cannot take the last seat.
+
 ## Documentation
 
 - [Design doc](docs/DESIGN.md): what is being built and why, with the tradeoffs behind each decision
