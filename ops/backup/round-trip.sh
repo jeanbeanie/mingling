@@ -33,9 +33,10 @@ mkdir "$out"
 chmod 777 "$out"
 
 # key made as the host user with age-keygen -o, so it is 0600 like the owner's key
+# -pq=false gives the classic key type the owner's host makes, the image defaults to a post quantum one
 me="$(id -u):$(id -g)"
 docker network create "$net" >/dev/null
-docker run --rm --user "$me" -v "$work:/work" --entrypoint age-keygen "$image" -o /work/key.txt
+docker run --rm --user "$me" -v "$work:/work" --entrypoint age-keygen "$image" -pq=false -o /work/key.txt
 
 key_mode=$(stat -c %a "$key")
 if [ "$key_mode" != 600 ]; then

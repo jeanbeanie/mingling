@@ -13,6 +13,14 @@ dump_path=$1
 identity_path=$2
 sql=${3:-}
 
+# a typo here would otherwise make docker create an empty folder with that name
+for file in "$dump_path" "$identity_path"; do
+  if [ ! -f "$file" ]; then
+    echo "restore-check: file not found: $file" >&2
+    exit 1
+  fi
+done
+
 # docker -v needs absolute paths
 dump="$(cd "$(dirname "$dump_path")" && pwd)/$(basename "$dump_path")"
 identity="$(cd "$(dirname "$identity_path")" && pwd)/$(basename "$identity_path")"
