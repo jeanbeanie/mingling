@@ -61,7 +61,7 @@ describe('CORS for the web origin', () => {
   });
 
   it('sends the header on the error handler answer, not the not found answer', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const res = await fetch(`${base}/api/v1/health`, {
       method: 'POST',
@@ -69,9 +69,10 @@ describe('CORS for the web origin', () => {
       body: '{bad',
     });
 
-    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(res.status).toBe(400);
     expect(res.headers.get('access-control-allow-origin')).toBe(WEB_ORIGIN);
     const error = errorBody.parse(await res.json()).error;
-    expect(error.code).not.toBe('not_found');
+    expect(error.code).toBe('invalid_json');
+    expect(spy).not.toHaveBeenCalled();
   });
 });
