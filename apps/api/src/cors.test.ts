@@ -1,25 +1,27 @@
-import type { Server } from 'node:http';
-import { once } from 'node:events';
-import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { healthResponseSchema } from '@mingling/shared';
 import { createApp } from './app.js';
+import { offlineDb, startServer, testConfig } from './test/app.js';
 
 const WEB_ORIGIN = 'http://localhost:5173';
 const errorBody = z.object({ error: z.object({ code: z.string() }) });
+const db = offlineDb();
 
-let server: Server;
 let base: string;
+let stop: () => Promise<void>;
 
 beforeAll(async () => {
-  server = createApp({ webOrigin: WEB_ORIGIN }).listen(0);
-  await once(server, 'listening');
-  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const started = await startServer(
+    createApp({ config: testConfig({ webOrigin: WEB_ORIGIN }), db }),
+  );
+  base = started.base;
+  stop = started.close;
 });
 
-afterAll(() => {
-  server.close();
+afterAll(async () => {
+  await stop();
+  await db.destroy();
 });
 
 afterEach(() => {
